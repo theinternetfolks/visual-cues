@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<!--
+═══════════════════════════════════════════════════════════════════════════════
+ LEVO · VISUALIZER  —  STANDARD HEADER v1
+ (Reusable template: copy this block verbatim for any new static visualizer/mockup,
+  then replace the field values. Keep the field set and order identical.)
+═══════════════════════════════════════════════════════════════════════════════
+ Title       : Popup Insights — Dashboard
+ Topic       : Popup Performance & Conversion Analytics
+ Category    : Visualizer (static mockup)
+ Module      : Insights — Popups dashboard
+ Status      : Static mockup — illustrates the intended shape; not wired to live data
+ Version     : 1.0
+ Created     : 2026-06-09          Updated : 2026-06-09
+ Owner       : Sameer Khan
+ Audience    : Product · Design · Engineering
+
+ Data source (this page is a MOCKUP; most figures illustrate shape, not a live feed):
+   • Numbers tagged "prod" are real — ClickHouse, workspace WV2DROUS, 01–27 May 2026
+   • All other figures are illustrative, chosen to show the layout's behaviour
+   • Plan: docs/plans/20260609-insights-popup-dashboard.md
+
+ Notes       : Self-contained — no network, no build step. Inline CSS + SVG; minimal
+               JS for tab/toggle highlight only. When the dashboard design or the prod
+               snapshot changes, update the figures and bump Version + Updated above.
+═══════════════════════════════════════════════════════════════════════════════
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Popup Insights — Mockup</title>
+<meta name="description" content="Static visualizer mockup of the Levo popup insights dashboard — KPIs, leaderboard, conversion funnel and trigger performance." />
+<meta name="author" content="Sameer Khan" />
+<meta name="category" content="Visualizer · Insights · Popups dashboard" />
+<style>
+  :root{
+    --ink:#0b0d12; --muted:#6b7280; --line:#ececec; --line2:#f1f2f4;
+    --bg:#fafafa; --card:#fff; --up:#16a34a; --down:#ea580c;
+    --lime:#9bcc3a; --lime-d:#5a7a17; --blue:#6366f1; --pink:#ec6a9c;
+    --chip:#f4f4f5; --tip-bg:#f6faf0; --tip-bd:#e2efce;
+    --radius:16px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+    font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1240px;margin:0 auto;padding:20px 22px 60px}
+
+  /* ── top bars ── */
+  .topbar,.filterbar{display:flex;align-items:center;gap:12px;background:var(--card);
+    border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-bottom:12px}
+  .crumb{display:flex;align-items:center;gap:8px;font-weight:600}
+  .crumb .dim{color:var(--muted);font-weight:500}
+  .crumb .logo{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;
+    background:linear-gradient(135deg,#a3e635,#65a30d);color:#1a2e05;font-size:12px}
+  .spacer{flex:1}
+  .pill{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);
+    background:#fff;border-radius:10px;padding:7px 12px;color:#374151;font-weight:500;white-space:nowrap}
+  .pill.ghost{background:#fff}
+  .chip{display:inline-flex;align-items:center;gap:7px;background:var(--chip);border:1px solid var(--line);
+    border-radius:999px;padding:6px 12px;font-weight:500}
+  .chip .x{color:#9ca3af;cursor:pointer}
+  .chip.add{background:#fff;border-style:solid;color:#374151}
+  .link{color:#6b7280;cursor:pointer}
+  .filterbar .funnel{color:#9ca3af}
+
+  /* ── section heading ── */
+  h2.section{font-size:22px;margin:22px 4px 4px}
+  p.sub{color:var(--muted);margin:0 4px 16px}
+
+  /* ── grid ── */
+  .grid{display:grid;gap:14px}
+  .kpis{grid-template-columns:repeat(4,1fr)}
+  .two{grid-template-columns:1fr 1fr;margin-top:14px}
+  @media(max-width:980px){.kpis{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px 18px}
+  .card .chead{display:flex;align-items:center;justify-content:space-between;color:#374151}
+  .card .chead .lbl{display:flex;align-items:center;gap:9px;font-weight:600}
+  .card .ic{width:18px;height:18px;color:#9aa1ac}
+  .info{width:18px;height:18px;border-radius:50%;background:#f0f0f1;color:#9aa1ac;display:grid;place-items:center;font-size:11px}
+  .kpi .num{font-size:30px;font-weight:700;letter-spacing:-.5px;margin-top:14px;display:flex;align-items:center;gap:10px}
+  .delta{font-size:12.5px;font-weight:700;display:inline-flex;align-items:center;gap:3px}
+  .delta.u{color:var(--up)} .delta.d{color:var(--down)}
+  .kpi .foot{color:var(--muted);font-size:12.5px;margin-top:10px}
+  .live{width:9px;height:9px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 4px #22c55e22;display:inline-block}
+
+  /* widget header */
+  .whead{display:flex;align-items:flex-start;gap:10px;justify-content:space-between;margin-bottom:6px}
+  .whead h3{margin:0;font-size:16px;display:flex;align-items:center;gap:8px}
+  .whead p{margin:2px 0 0;color:var(--muted);font-size:12.5px}
+
+  /* tabs */
+  .tabs{display:flex;flex-wrap:wrap;gap:4px;background:#f6f6f7;border-radius:10px;padding:4px;margin:12px 0 6px}
+  .tab{padding:6px 11px;border-radius:7px;font-weight:500;color:#6b7280;cursor:pointer;font-size:13px}
+  .tab.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px #0000000d}
+
+  /* tables */
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th{text-align:left;color:#6b7280;font-weight:600;font-size:12px;text-transform:none;
+    padding:9px 8px;background:#fafafb;border-radius:6px}
+  td{padding:10px 8px;border-bottom:1px solid var(--line2)}
+  td.r,th.r{text-align:right}
+  tr:last-child td{border-bottom:0}
+  .name{font-weight:600}
+  .badge{font-size:11px;font-weight:600;padding:2px 7px;border-radius:6px;background:#f3f4f6;color:#4b5563}
+  .pos{color:var(--up);font-weight:700} .neg{color:var(--down);font-weight:700}
+  .up-arrow{color:var(--up)} .dn-arrow{color:var(--down)}
+  .muted{color:var(--muted)}
+
+  /* tip callout */
+  .tip{margin-top:12px;background:var(--tip-bg);border:1px solid var(--tip-bd);border-radius:10px;
+    padding:10px 12px;color:#3f5318;font-size:13px;display:flex;gap:8px}
+  .tip b{color:#2f3e12}
+
+  /* funnel */
+  .frow{margin:14px 0}
+  .frow .flab{display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px}
+  .ftrack{height:26px;background:#f1f2f4;border-radius:7px;overflow:hidden}
+  .ffill{height:100%;border-radius:7px;background:linear-gradient(90deg,#a3e635,#65a30d)}
+  .ffill.b{background:linear-gradient(90deg,#bbf7d0,#86efac)}
+  .ffill.c{background:linear-gradient(90deg,#fdba74,#f97316)}
+
+  /* legend + chart */
+  .legend{display:flex;gap:16px;font-size:12.5px;color:#4b5563;margin:4px 2px 0}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:middle}
+  .ttoggle{display:flex;gap:2px;background:#f6f6f7;border-radius:9px;padding:3px}
+  .ttoggle span{padding:4px 10px;border-radius:7px;font-size:12.5px;color:#6b7280;cursor:pointer}
+  .ttoggle span.on{background:#fff;color:#111;box-shadow:0 1px 2px #0000000d}
+  .footnote{color:#9ca3af;font-size:11.5px;margin-top:26px;text-align:center}
+  .tag{font-size:10.5px;font-weight:700;color:#65a30d;background:#f0f7e2;border:1px solid #e2efce;border-radius:5px;padding:1px 5px;vertical-align:middle}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ── breadcrumb / global controls ── -->
+  <div class="topbar">
+    <div class="crumb"><span class="logo">▶</span><span class="dim">Insights</span> ▸ <span>Popups</span></div>
+    <div class="spacer"></div>
+    <span class="pill ghost">&lt;/&gt;&nbsp; Installation Guide</span>
+    <span class="pill">🌐 All domains</span>
+    <span class="pill">📅 May 01, 2026 – May 27, 2026</span>
+  </div>
+
+  <!-- ── filter bar (reused Overview bar + popup filters) ── -->
+  <div class="filterbar">
+    <span class="funnel">⥡</span>
+    <span class="chip">🇮🇳 Country: India <span class="x">✕</span></span>
+    <span class="chip add">▼ Trigger</span>
+    <span class="chip add">▼ Placement</span>
+    <span class="chip add">▼ Action</span>
+    <span class="chip add">⊕ Add Filter</span>
+    <span class="link">Clear all</span>
+    <div class="spacer"></div>
+    <span class="pill">⟲ Jump to this month</span>
+  </div>
+
+  <h2 class="section">Popup Performance</h2>
+  <p class="sub">How your popups are doing across the site — who sees them, who acts, and who walks away.</p>
+
+  <!-- ── KPI cards ── -->
+  <div class="grid kpis">
+    <div class="card kpi">
+      <div class="chead"><div class="lbl"><span class="live"></span> Live viewers</div><div class="info">i</div></div>
+      <div class="num">2</div>
+      <div class="foot">watching a popup now</div>
+    </div>
+    <div class="card kpi">
+      <div class="chead"><div class="lbl">📈 Impressions</div><div class="info">i</div></div>
+      <div class="num">10,116 <span class="delta u">▲ 31%</span></div>
+      <div class="foot">1 bot excluded <span class="tag">prod</span></div>
+    </div>
+    <div class="card kpi">
+      <div class="chead"><div class="lbl">👀 Unique viewers</div><div class="info">i</div></div>
+      <div class="num">7,830 <span class="delta u">▲ 22%</span></div>
+      <div class="foot">distinct people <span class="tag">prod</span></div>
+    </div>
+    <div class="card kpi">
+      <div class="chead"><div class="lbl">🎯 Conversions</div><div class="info">i</div></div>
+      <div class="num">282 <span class="delta u">▲ 18%</span></div>
+      <div class="foot">266 clicked · 16 form <span class="tag">prod</span></div>
+    </div>
+
+    <div class="card kpi">
+      <div class="chead"><div class="lbl">✅ Conversion rate</div><div class="info">i</div></div>
+      <div class="num">3.6% <span class="delta u">▲ 0.4pp</span></div>
+      <div class="foot">of viewers who acted <span class="tag">prod</span></div>
+    </div>
+    <div class="card kpi">
+      <div class="chead"><div class="lbl">🚫 Dismiss rate</div><div class="info">i</div></div>
+      <div class="num">71% <span class="delta u">▼ 3pp</span></div>
+      <div class="foot">closed without acting</div>
+    </div>
+    <div class="card kpi">
+      <div class="chead"><div class="lbl">🧲 Leads captured</div><div class="info">i</div></div>
+      <div class="num">16 <span class="delta u">▲ 6</span></div>
+      <div class="foot">form submissions <span class="tag">prod</span></div>
+    </div>
+    <div class="card kpi">
+      <div class="chead"><div class="lbl">⏱ Time to act</div><div class="info">i</div></div>
+      <div class="num">14s</div>
+      <div class="foot">median, view → action</div>
+    </div>
+  </div>
+
+  <!-- ── leaderboard + chart ── -->
+  <div class="grid two">
+    <div class="card">
+      <div class="whead"><div><h3>🏆 Popup Leaderboard</h3><p>Your best and worst popups, side by side.</p></div></div>
+      <table>
+        <thead><tr><th>Popup</th><th class="r">Impr.</th><th class="r">CVR</th><th class="r">Conv.</th><th class="r">Dismiss</th></tr></thead>
+        <tbody>
+          <tr><td class="name">Get 10% Off</td><td class="r">5,823</td><td class="r">2.3%</td><td class="r">108</td><td class="r muted">58%</td></tr>
+          <tr><td class="name">Pet Popup</td><td class="r">1,530</td><td class="r">2.9%</td><td class="r">38</td><td class="r muted">72%</td></tr>
+          <tr><td class="name">Newsletter</td><td class="r">658</td><td class="r"><span class="pos">9.1% ↑</span></td><td class="r">51</td><td class="r muted">76%</td></tr>
+          <tr><td class="name">WhatsApp CTA</td><td class="r">557</td><td class="r"><span class="pos">7.4%</span></td><td class="r">35</td><td class="r muted">70%</td></tr>
+          <tr><td class="name">Exit Offer</td><td class="r">508</td><td class="r"><span class="neg">1.4%</span></td><td class="r">7</td><td class="r muted">72%</td></tr>
+        </tbody>
+      </table>
+      <div class="tip">💡 <span><b>Newsletter</b> converts 4× better than <b>Get 10% Off</b> on a fraction of the traffic — give it more reach. <span class="tag">prod</span></span></div>
+    </div>
+
+    <div class="card">
+      <div class="whead">
+        <div><h3>✨ Impressions vs Conversions</h3><p>How reach and results track over time.</p></div>
+        <div class="ttoggle"><span>Day</span><span class="on">Week</span><span>Month</span><span>Quarter</span><span>Year</span></div>
+      </div>
+      <svg viewBox="0 0 560 240" width="100%" height="230" preserveAspectRatio="none" role="img" aria-label="Impressions vs conversions line chart">
+        <!-- gridlines -->
+        <g stroke="#eef0f2" stroke-width="1">
+          <line x1="40" y1="20" x2="550" y2="20"/><line x1="40" y1="70" x2="550" y2="70"/>
+          <line x1="40" y1="120" x2="550" y2="120"/><line x1="40" y1="170" x2="550" y2="170"/>
+          <line x1="40" y1="200" x2="550" y2="200"/>
+        </g>
+        <g fill="#9ca3af" font-size="10">
+          <text x="6" y="24">12k</text><text x="10" y="74">8k</text><text x="10" y="124">4k</text><text x="14" y="204">0</text>
+        </g>
+        <!-- impressions area -->
+        <path d="M40,196 L165,40 L290,96 L415,168 L520,184 L520,200 L40,200 Z" fill="#9bcc3a22"/>
+        <polyline points="40,196 165,40 290,96 415,168 520,184" fill="none" stroke="#7ca81f" stroke-width="2.5"/>
+        <g fill="#7ca81f"><circle cx="40" cy="196" r="3"/><circle cx="165" cy="40" r="3"/><circle cx="290" cy="96" r="3"/><circle cx="415" cy="168" r="3"/><circle cx="520" cy="184" r="3"/></g>
+        <!-- conversions line -->
+        <polyline points="40,199 165,188 290,184 415,191 520,194" fill="none" stroke="#6366f1" stroke-width="2.5" stroke-dasharray="2 3"/>
+        <g fill="#6366f1"><circle cx="40" cy="199" r="3"/><circle cx="165" cy="188" r="3"/><circle cx="290" cy="184" r="3"/><circle cx="415" cy="191" r="3"/><circle cx="520" cy="194" r="3"/></g>
+        <g fill="#9ca3af" font-size="10">
+          <text x="28" y="222">26 Apr</text><text x="150" y="222">03 May</text><text x="278" y="222">10 May</text><text x="400" y="222">17 May</text><text x="498" y="222">24 May</text>
+        </g>
+      </svg>
+      <div class="legend"><span><i style="background:#7ca81f"></i>Impressions</span><span><i style="background:#6366f1"></i>Conversions</span></div>
+    </div>
+  </div>
+
+  <!-- ── who converts + top pages ── -->
+  <div class="grid two">
+    <div class="card">
+      <div class="whead"><div><h3>👥 Who Converts</h3><p>The same popup wins with some audiences and loses with others.</p></div></div>
+      <div class="tabs">
+        <span class="tab">Source</span><span class="tab on">Channel</span><span class="tab">Device</span>
+        <span class="tab">Country</span><span class="tab">Trigger</span><span class="tab">Action</span><span class="tab">Page</span><span class="tab">Hour</span>
+      </div>
+      <table>
+        <thead><tr><th>Channel</th><th class="r">Viewers</th><th class="r">Conv.</th><th class="r">CVR</th><th class="r">Dismiss</th></tr></thead>
+        <tbody>
+          <tr><td class="name">Campaign</td><td class="r">22</td><td class="r">3</td><td class="r"><span class="pos">13.6% ↑</span></td><td class="r muted">41%</td></tr>
+          <tr><td class="name">Direct</td><td class="r">1,422</td><td class="r">63</td><td class="r">4.4%</td><td class="r muted">28%</td></tr>
+          <tr><td class="name">Search</td><td class="r">6,326</td><td class="r">215</td><td class="r">3.4%</td><td class="r muted">41%</td></tr>
+          <tr><td class="name">External Link</td><td class="r">45</td><td class="r">1</td><td class="r">2.2%</td><td class="r muted">39%</td></tr>
+          <tr><td class="name">Social</td><td class="r">10</td><td class="r">0</td><td class="r"><span class="neg">0.0%</span></td><td class="r muted">—</td></tr>
+        </tbody>
+      </table>
+      <div class="tip">💡 <span><b>Campaign</b> visitors convert at <b>13.6%</b> — 4× your search traffic. Point more campaign spend at pages with this popup. <span class="tag">prod — exact CVR/channel</span></span></div>
+    </div>
+
+    <div class="card">
+      <div class="whead"><div><h3>📄 Top Converting Pages</h3><p>Where popups actually win — same popup, different page, different result.</p></div></div>
+      <table>
+        <thead><tr><th>Page</th><th class="r">Conv.</th><th class="r">CVR</th><th>Top popup</th></tr></thead>
+        <tbody>
+          <tr><td class="name">/pricing</td><td class="r">96</td><td class="r"><span class="pos">8.1% ↑</span></td><td><span class="badge">Get 10% Off</span></td></tr>
+          <tr><td class="name">/contact</td><td class="r">71</td><td class="r">5.4%</td><td><span class="badge">WhatsApp CTA</span></td></tr>
+          <tr><td class="name">/</td><td class="r">58</td><td class="r"><span class="neg">1.2% ↓</span></td><td><span class="badge">Get 10% Off</span></td></tr>
+          <tr><td class="name">/blog/organic-veg…</td><td class="r">14</td><td class="r"><span class="neg">0.4% ↓</span></td><td><span class="badge">Pet Popup</span></td></tr>
+        </tbody>
+      </table>
+      <div class="tip">💡 <span><b>Get 10% Off</b> converts <b>8.1%</b> on /pricing but only <b>1.2%</b> on the homepage — page-target it to /pricing and stop showing it on /.</span></div>
+    </div>
+  </div>
+
+  <!-- ── funnel + trigger ── -->
+  <div class="grid two">
+    <div class="card">
+      <div class="whead"><div><h3>⤵ Conversion Funnel</h3><p>Where people drop off, across all popups.</p></div></div>
+      <div class="frow">
+        <div class="flab"><span>Saw it</span><span><b>7,830</b> &nbsp;100%</span></div>
+        <div class="ftrack"><div class="ffill" style="width:100%"></div></div>
+      </div>
+      <div class="frow">
+        <div class="flab"><span>Engaged <span class="muted">(stayed past a quick close)</span></span><span><b>3,200</b> &nbsp;41%</span></div>
+        <div class="ftrack"><div class="ffill b" style="width:41%"></div></div>
+      </div>
+      <div class="frow">
+        <div class="flab"><span>Acted</span><span><b>282</b> &nbsp;3.6%</span></div>
+        <div class="ftrack"><div class="ffill c" style="width:8%"></div></div>
+      </div>
+      <div class="tip">💡 <span>Biggest drop is <b>Saw → Engaged</b>: the offer isn't landing in the first 2 seconds. Test the headline. <span class="tag">prod (viewers/acted)</span></span></div>
+    </div>
+
+    <div class="card">
+      <div class="whead"><div><h3>🎚 Trigger Performance</h3><p>Which trigger earns its interruption.</p></div></div>
+      <table>
+        <thead><tr><th>Trigger</th><th class="r">Views</th><th class="r">CVR</th><th class="r">Dismiss</th><th class="r">To act</th></tr></thead>
+        <tbody>
+          <tr><td class="name">Exit-intent</td><td class="r">2,223</td><td class="r"><span class="pos">6.8% ↑</span></td><td class="r muted">64%</td><td class="r muted">6s</td></tr>
+          <tr><td class="name">Manual</td><td class="r">486</td><td class="r">4.0%</td><td class="r muted">55%</td><td class="r muted">9s</td></tr>
+          <tr><td class="name">Time-on-page</td><td class="r">7,407</td><td class="r"><span class="neg">2.1%</span></td><td class="r muted">73%</td><td class="r muted">18s</td></tr>
+        </tbody>
+      </table>
+      <div class="tip">💡 <span><b>Exit-intent</b> converts 3× <b>time-on-page</b> at lower annoyance — shift more popups to exit-intent. <span class="tag">views: prod</span></span></div>
+    </div>
+  </div>
+
+  <p class="footnote">Mockup — static. Real figures from ClickHouse prod (workspace WV2DROUS, 01–27 May 2026); trigger/funnel/page CVRs illustrate shape. Plan: docs/plans/20260609-insights-popup-dashboard.md</p>
+</div>
+
+<script>
+  // Minimal interactivity so the mockup feels live — tab + toggle highlight only.
+  document.querySelectorAll('.tabs').forEach(function(group){
+    group.addEventListener('click', function(e){
+      if(!e.target.classList.contains('tab')) return;
+      group.querySelectorAll('.tab').forEach(function(t){t.classList.remove('on')});
+      e.target.classList.add('on');
+    });
+  });
+  document.querySelectorAll('.ttoggle').forEach(function(group){
+    group.addEventListener('click', function(e){
+      if(e.target.tagName!=='SPAN') return;
+      group.querySelectorAll('span').forEach(function(t){t.classList.remove('on')});
+      e.target.classList.add('on');
+    });
+  });
+</script>
+</body>
+</html>
