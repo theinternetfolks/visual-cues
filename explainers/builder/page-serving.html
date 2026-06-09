@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<!--
+═══════════════════════════════════════════════════════════════════════════════
+ LEVO · INTERACTIVE EXPLAINER  —  STANDARD HEADER v1
+ (Reusable template: copy this block verbatim for any new interactive explainer,
+  then replace the field values. Keep the field set and order identical.)
+═══════════════════════════════════════════════════════════════════════════════
+ Title       : How page serving picks a variant
+ Topic       : Page Routing & Localization
+ Category    : Engineering Explainer (interactive)
+ Module      : services/builder — page selection
+ Status      : Maintained — kept in sync with the source code below
+ Version     : 1.0
+ Created     : 2026-06-09          Updated : 2026-06-09
+ Owner       : Aamir Khan
+ Audience    : Engineering · Support · Product
+
+ Source of truth (this page MIRRORS the code; it does not replace it):
+   • services/builder/src/services/page-selection.ts
+        select_best_page_for_request, select_country_match_by_language
+   • services/builder/src/services/page/routing.ts
+        get_from_path — country/language input normalization
+   • services/builder/src/services/page/url.ts
+        wildcard_to_regex, sort_url_patterns_by_specificity
+ Branch      : 20260609-builder-country-sibling-language-tiebreak
+
+ Notes       : Self-contained — no network, no build step. Every rule is a faithful
+               JS port of the production TypeScript (see the `decide()` function).
+               If the selection rules change in code, update `decide()` here and
+               bump Version + Updated above.
+═══════════════════════════════════════════════════════════════════════════════
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Which page does a user see? — Levo explainer</title>
+<meta name="description" content="Interactive explainer: how Levo decides which page variant a user sees — country variant vs language localization." />
+<meta name="author" content="Aamir Khan" />
+<meta name="category" content="Engineering Explainer · Builder · Page Routing & Localization" />
+<link rel="icon" id="favicon" />
+<style>
+  :root{
+    --blue:#0867ec; --pink:#ec0867; --bg:#f4f5f6; --card:#ffffff;
+    --line:#eaebed; --ink:#1a1d21; --muted:#9a9ea6; --green:#10b981;
+    --blue-soft:#eaf1fe; --pink-soft:#fdeaf1; --green-soft:#e7f7f1; --amber-soft:#fff6e6; --grey-soft:#eef0f2;
+    --shadow:0 6px 24px rgba(16,22,40,.06); --r:16px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:16px/1.55 "Inter",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:880px;margin:0 auto;padding:28px 20px 70px}
+  code{font:13px ui-monospace,Menlo,Consolas,monospace;background:#f0f1f3;padding:1px 6px;border-radius:5px}
+
+  /* ── standardized explainer header ── */
+  .doc-head{margin-bottom:6px}
+  .doc-top{display:flex;align-items:center;gap:14px;margin-bottom:18px;flex-wrap:wrap}
+  .doc-logo{display:inline-flex;align-items:center}
+  .doc-logo svg{height:26px;width:auto;display:block}
+  .doc-cats{display:flex;gap:8px;flex-wrap:wrap}
+  .cat{font-size:12px;font-weight:700;letter-spacing:.01em;padding:5px 12px;border-radius:999px;background:var(--grey-soft);color:#5b6472;border:1px solid var(--line)}
+  .cat.blue{background:var(--blue-soft);color:var(--blue);border-color:#d6e4fd}
+  .doc-src{margin-left:auto;font:12px ui-monospace,Menlo,Consolas,monospace;color:var(--muted)}
+  @media (max-width:620px){.doc-src{display:none}}
+  .doc-meta{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+  .doc-meta .m{font-size:12.5px;color:var(--muted);font-weight:600} .doc-meta .m b{color:var(--ink)}
+  .m-badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:4px 11px;border-radius:999px;background:var(--green-soft);color:#0c8f64;border:1px solid #bdeeda}
+  .m-badge .d{width:7px;height:7px;border-radius:50%;background:var(--green)}
+  h1{font-size:27px;letter-spacing:-.02em;margin:8px 0 6px}
+  .lede{color:var(--muted);margin:0 0 8px;max-width:660px}
+
+  .section{margin-top:46px}
+  .sec-head{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+  .sec-head .num{background:linear-gradient(135deg,var(--blue),var(--pink));color:#fff;
+    width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-weight:800;flex:none}
+  .sec-head h2{font-size:20px;margin:0;letter-spacing:-.01em}
+  .sec-head .tagx{margin-left:auto;background:var(--amber-soft);color:#b9760a;border:1px solid #f3dca6;
+    border-radius:999px;padding:4px 12px;font-size:12px;font-weight:700}
+  .sec-sub{color:var(--muted);margin:0 0 18px;font-size:15px}
+
+  /* workspace setup */
+  .setup{background:var(--card);border:1px solid var(--line);border-radius:var(--r);
+    padding:4px 18px;box-shadow:var(--shadow);margin-bottom:20px}
+  .setup .row{display:flex;gap:12px;align-items:flex-start;padding:13px 0;border-bottom:1px solid var(--line);font-size:14.5px}
+  .setup .row:last-child{border-bottom:none}
+  .setup .k{color:var(--muted);min-width:118px;font-weight:700;flex:none}
+  .setup .v{flex:1}
+  .setup .v b{font-weight:700}
+  .setup .v small{color:var(--muted);display:block;margin-top:2px;font-size:13px}
+  .vbadge{display:inline-flex;align-items:center;gap:7px;background:var(--bg);border:1px solid var(--line);
+    border-radius:10px;padding:5px 10px;margin:3px 5px 3px 0;font-size:13px;font-weight:600}
+  .kdot{font-size:9px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:2px 6px;border-radius:5px}
+  .kdot.global{background:var(--grey-soft);color:#6b7280}
+  .kdot.country{background:var(--blue-soft);color:var(--blue)}
+  .kdot.language{background:var(--pink-soft);color:var(--pink)}
+
+  /* picker */
+  .picker{background:var(--card);border:2px solid var(--blue-soft);border-radius:var(--r);
+    padding:18px 18px 20px;box-shadow:var(--shadow);margin-bottom:22px}
+  .picker-grp + .picker-grp{margin-top:18px}
+  .picker-lbl{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:var(--ink);margin-bottom:10px;display:flex;align-items:center;gap:8px}
+  .picker-lbl .b{background:var(--blue);color:#fff;width:20px;height:20px;border-radius:6px;display:grid;place-items:center;font-size:11px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip-btn{background:#fff;border:2px solid var(--line);border-radius:12px;padding:11px 16px;font:700 14.5px inherit;color:var(--ink);cursor:pointer;transition:all .12s}
+  .chip-btn:hover{border-color:var(--blue);transform:translateY(-2px);box-shadow:var(--shadow)}
+  .chip-btn.active{background:var(--blue);border-color:var(--blue);color:#fff;box-shadow:0 6px 16px rgba(8,103,236,.28)}
+
+  .result-lbl{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:0 0 12px}
+
+  .pages{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .pages.three{grid-template-columns:repeat(3,1fr)}
+  @media (max-width:680px){.pages,.pages.three{grid-template-columns:repeat(2,1fr)}}
+  .page{background:var(--card);border:2px solid var(--line);border-radius:var(--r);
+    padding:14px 12px 16px;text-align:center;box-shadow:var(--shadow);
+    transition:transform .14s,border-color .14s,box-shadow .14s,opacity .14s;position:relative;opacity:1}
+  .kind{display:inline-block;font-size:9.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:3px 8px;border-radius:6px;margin-bottom:10px}
+  .kind.global{background:var(--grey-soft);color:#6b7280}
+  .kind.country{background:var(--blue-soft);color:var(--blue)}
+  .kind.language{background:var(--pink-soft);color:var(--pink)}
+  .cflag{width:50px;height:50px;border-radius:14px;display:grid;place-items:center;margin:0 auto;font-weight:800;font-size:17px;background:var(--blue-soft);color:var(--blue)}
+  .cflag.all{background:var(--grey-soft);color:#6b7280;font-size:24px}
+  .page .ttl{font-weight:700;margin-top:9px;font-size:14.5px}
+  .page .tags{font-size:11px;color:var(--muted);margin-top:4px;line-height:1.35}
+  .page.dim{opacity:.34}
+  .page.win{border-color:var(--green);background:var(--green-soft);opacity:1;transform:translateY(-4px) scale(1.03);box-shadow:0 10px 30px rgba(16,185,129,.22)}
+  .page.win::after{content:"✓ served";position:absolute;top:-11px;left:50%;transform:translateX(-50%);background:var(--green);color:#fff;font-size:11px;font-weight:700;padding:3px 10px;border-radius:999px;white-space:nowrap}
+
+  .trail{display:flex;align-items:stretch;gap:8px;margin:16px 0 4px}
+  .gate{flex:1;border:2px dashed var(--line);border-radius:14px;padding:12px 10px;text-align:center;transition:all .25s;background:var(--bg)}
+  .gate .ico{font-size:22px} .gate .q{font-weight:700;font-size:13px;margin-top:5px}
+  .gate .verdict{font-size:11.5px;color:var(--muted);margin-top:3px;min-height:15px;font-weight:600}
+  .gate.checking{border-style:solid;border-color:var(--blue);background:var(--blue-soft);animation:pulse .7s ease infinite alternate}
+  @keyframes pulse{to{box-shadow:0 0 0 5px rgba(8,103,236,.10)}}
+  .gate.pass{border-style:solid;border-color:var(--green);background:var(--green-soft)} .gate.pass .verdict{color:var(--green)}
+  .gate.fail{opacity:.5}.gate.fail .verdict{color:var(--pink)}
+  .arrow{align-self:center;color:var(--line);font-size:18px;font-weight:700}
+
+  .why{margin-top:14px;padding:14px 16px;border-radius:12px;font-size:15px;background:var(--blue-soft);border:1px solid #d6e4fd}
+  .why b{font-weight:700}
+  .why.right{background:var(--green-soft);border-color:#bdeeda} .why.wrong{background:var(--pink-soft);border-color:#f8cfdf}
+
+  .mini-div{display:flex;align-items:center;gap:14px;margin:30px 0 16px;color:var(--muted);font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.08em}
+  .mini-div::before,.mini-div::after{content:"";flex:1;height:1px;background:var(--line)}
+  .examples{display:grid;gap:8px}
+  .ex{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13.5px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+  .ex .inp{font-weight:600} .ex .res{margin-left:auto;font-weight:700;color:var(--green)} .ex .ar{color:var(--muted)}
+
+  /* game */
+  .score{display:flex;gap:8px;margin-left:auto}
+  .score .chip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600;box-shadow:var(--shadow)}
+  .score .chip b{color:var(--blue)} .score .chip.streak b{color:var(--pink)}
+  .visitors{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:18px}
+  .visitor{background:var(--card);border:2px solid var(--line);border-radius:var(--r);padding:12px 16px 12px 12px;display:flex;align-items:center;gap:12px;cursor:pointer;box-shadow:var(--shadow);transition:transform .12s,border-color .12s;min-width:212px}
+  .visitor:hover{transform:translateY(-2px);border-color:var(--blue)} .visitor.sel{border-color:var(--blue);background:var(--blue-soft)}
+  .visitor .av{font-size:28px;line-height:1;width:46px;height:46px;border-radius:12px;background:var(--bg);display:grid;place-items:center;flex:none}
+  .visitor .nm{font-weight:700} .visitor .meta{font-size:12.5px;color:var(--muted);margin-top:2px} .visitor .meta b{color:var(--ink);font-weight:600}
+  .pages.armed .page{cursor:pointer} .pages.armed .page:hover{transform:translateY(-3px);border-color:var(--pink)}
+  .page.guess .kind{visibility:hidden}
+  .page.guess::before{content:"your pick";position:absolute;top:-11px;left:50%;transform:translateX(-50%);background:var(--pink);color:#fff;font-size:11px;font-weight:700;padding:3px 10px;border-radius:999px;white-space:nowrap}
+  .board{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:20px;margin-top:14px;display:none}
+  .board.show{display:block;animation:rise .3s ease}
+  @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .next{margin-top:14px;display:flex;justify-content:flex-end}
+  .next button{background:var(--blue);color:#fff;border:none;border-radius:999px;padding:11px 22px;font-size:14px;font-weight:700;cursor:pointer;box-shadow:var(--shadow)}
+  .next button:hover{background:#0a5cd0}
+  .hint{color:var(--muted);font-size:13px;margin-top:10px}
+  .game-bar{display:flex;align-items:center;gap:14px;margin-bottom:16px;flex-wrap:wrap}
+  .deal{background:linear-gradient(135deg,var(--blue),var(--pink));color:#fff;border:none;border-radius:999px;
+    padding:13px 24px;font:800 15px inherit;cursor:pointer;box-shadow:0 8px 20px rgba(8,103,236,.25);transition:transform .12s}
+  .deal:hover{transform:translateY(-2px)} .deal:active{transform:translateY(0)} .deal:disabled{opacity:.6;cursor:default;transform:none}
+  .round{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 16px;font-weight:700;font-size:13px;color:var(--muted)}
+  .stage{display:flex;align-items:center;gap:16px;background:linear-gradient(135deg,#eef4ff,#fdeef5);
+    border:2px solid var(--blue-soft);border-radius:var(--r);padding:16px 20px;margin-bottom:16px;animation:rise .3s ease}
+  .stage.rolling{animation:none}
+  .stage-av{width:58px;height:58px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:32px;box-shadow:var(--shadow);flex:none}
+  .stage-name{font-weight:800;font-size:18px} .stage-meta{color:var(--muted);font-size:13.5px;font-weight:600}
+  .bubble{margin-left:auto;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 16px;
+    font-weight:700;font-size:14px;position:relative;box-shadow:var(--shadow);text-align:center}
+  .bubble::before{content:"";position:absolute;left:-7px;top:50%;transform:translateY(-50%);border:7px solid transparent;border-right-color:#fff}
+  @media (max-width:620px){.bubble{display:none}}
+  .roster-wrap{margin-bottom:16px}
+  .roster-wrap summary{cursor:pointer;color:var(--blue);font-weight:700;font-size:13.5px;list-style:none;padding:4px 0}
+  .roster-wrap summary::-webkit-details-marker{display:none}
+  .roster-wrap[open] summary{margin-bottom:12px}
+  .guess-lbl{font-size:13.5px;font-weight:700;color:var(--ink);margin-bottom:12px}
+
+  .rules{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;box-shadow:var(--shadow)}
+  .rules h3{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+  .rules ol{margin:0;padding-left:20px} .rules li{margin:6px 0} .rules li b{color:var(--blue)}
+  .rules .sub{color:var(--muted);font-size:14px;margin-top:10px}
+
+  .confetti{position:fixed;width:9px;height:14px;top:-20px;z-index:50;border-radius:2px;animation:fall 1.1s ease-in forwards}
+  @keyframes fall{to{transform:translateY(105vh) rotate(540deg);opacity:.9}}
+  .divider{height:1px;background:var(--line);margin:50px 0 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="doc-head">
+    <div class="doc-top">
+      <span class="doc-logo" aria-label="Levo">
+        <svg width="68" height="27" viewBox="0 0 68 27" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M4.495 26.315C3.04833 26.315 2.01 25.93 1.38 25.16C0.75 24.39 0.435 23.1183 0.435 21.345C0.435 21.065 0.446667 20.715 0.47 20.295C0.516667 19.875 0.563333 19.3383 0.61 18.685C0.68 18.0083 0.761667 17.18 0.855 16.2C0.948333 15.22 1.04167 14.03 1.135 12.63C1.25167 11.23 1.36833 9.585 1.485 7.695C1.625 5.805 1.765 3.61167 1.905 1.115C1.92833 0.601665 1.98667 0.298332 2.08 0.204998C2.15 0.134999 2.33667 0.0999997 2.64 0.0999997H4.005C4.705 0.0999997 5.28833 0.181666 5.755 0.344999C6.22167 0.508333 6.595 0.729999 6.875 1.01C7.155 1.29 7.35333 1.61667 7.47 1.99C7.58667 2.34 7.645 2.71333 7.645 3.11C7.645 3.57667 7.61 4.25333 7.54 5.14C7.49333 6.00333 7.42333 6.98333 7.33 8.08C7.23667 9.17667 7.14333 10.32 7.05 11.51C6.95667 12.7 6.86333 13.8433 6.77 14.94C6.67667 16.0133 6.595 16.9817 6.525 17.845C6.47833 18.7083 6.455 19.3617 6.455 19.805C6.455 20.4117 6.56 20.8433 6.77 21.1C7.00333 21.3567 7.24833 21.5433 7.505 21.66C7.76167 21.7533 7.995 21.8233 8.205 21.87C8.43833 21.8933 8.555 21.9633 8.555 22.08C8.555 22.5933 8.49667 23.1067 8.38 23.62C8.26333 24.11 8.05333 24.565 7.75 24.985C7.44667 25.3817 7.02667 25.7083 6.49 25.965C5.97667 26.1983 5.31167 26.315 4.495 26.315ZM19.0815 26.35C18.0549 26.35 17.0282 26.2217 16.0015 25.965C14.9982 25.7083 14.0882 25.265 13.2715 24.635C12.4782 24.005 11.8249 23.165 11.3115 22.115C10.7982 21.065 10.5415 19.7467 10.5415 18.16C10.5415 17.5767 10.5882 16.8767 10.6815 16.06C10.7749 15.2433 10.9499 14.4033 11.2065 13.54C11.4865 12.6767 11.8599 11.825 12.3265 10.985C12.8165 10.1217 13.4465 9.35167 14.2165 8.675C14.9865 7.99833 15.9199 7.45 17.0165 7.03C18.1132 6.61 19.4199 6.4 20.9365 6.4C22.1499 6.4 23.1765 6.54 24.0165 6.82C24.8565 7.1 25.5332 7.485 26.0465 7.975C26.5599 8.44167 26.9332 8.99 27.1665 9.62C27.3999 10.25 27.5165 10.9267 27.5165 11.65C27.5165 12.7233 27.2949 13.6333 26.8515 14.38C26.4315 15.1267 25.8715 15.7567 25.1715 16.27C24.4949 16.76 23.7365 17.145 22.8965 17.425C22.0565 17.705 21.2282 17.9267 20.4115 18.09C19.5949 18.23 18.8365 18.3233 18.1365 18.37C17.4599 18.3933 16.9349 18.405 16.5615 18.405C16.5615 18.8483 16.6199 19.2917 16.7365 19.735C16.8765 20.155 17.0749 20.5283 17.3315 20.855C17.5882 21.1817 17.9265 21.45 18.3465 21.66C18.7665 21.87 19.2799 21.975 19.8865 21.975C20.4932 21.975 20.9599 21.8817 21.2865 21.695C21.6365 21.485 21.9165 21.2633 22.1265 21.03C22.3365 20.7733 22.5115 20.5517 22.6515 20.365C22.8149 20.155 23.0249 20.05 23.2815 20.05C23.3982 20.05 23.5965 20.085 23.8765 20.155C24.1799 20.2017 24.4832 20.3183 24.7865 20.505C25.0899 20.6917 25.3582 20.9483 25.5915 21.275C25.8249 21.6017 25.9415 22.0217 25.9415 22.535C25.9415 23.2117 25.7315 23.795 25.3115 24.285C24.8915 24.775 24.3432 25.1717 23.6665 25.475C23.0132 25.7783 22.2782 26 21.4615 26.14C20.6449 26.28 19.8515 26.35 19.0815 26.35ZM19.7465 11.055C19.2332 11.055 18.7899 11.2067 18.4165 11.51C18.0665 11.79 17.7632 12.1517 17.5065 12.595C17.2732 13.0383 17.0865 13.5283 16.9465 14.065C16.8299 14.6017 16.7365 15.115 16.6665 15.605C18.1132 15.5817 19.2799 15.3367 20.1665 14.87C21.0765 14.4033 21.5315 13.7383 21.5315 12.875C21.5315 12.4083 21.3799 11.9883 21.0765 11.615C20.7965 11.2417 20.3532 11.055 19.7465 11.055ZM37.6395 21.555C37.9195 20.575 38.1761 19.6067 38.4095 18.65C38.6661 17.6933 38.9111 16.6783 39.1445 15.605C39.4011 14.5083 39.6695 13.3183 39.9495 12.035C40.2528 10.7283 40.6028 9.24667 40.9995 7.59C41.0695 7.26333 41.1745 7.05333 41.3145 6.96C41.4545 6.84333 41.7578 6.785 42.2245 6.785C42.5745 6.785 43.0411 6.79667 43.6245 6.82C44.2078 6.84333 44.7795 6.925 45.3395 7.065C45.8995 7.205 46.3778 7.415 46.7745 7.695C47.1945 7.975 47.4045 8.36 47.4045 8.85C47.4045 9.24667 47.2645 9.88833 46.9845 10.775C46.7045 11.6617 46.3428 12.6767 45.8995 13.82C45.4561 14.94 44.9545 16.1183 44.3945 17.355C43.8578 18.5917 43.3328 19.7583 42.8195 20.855C42.3061 21.9517 41.8278 22.92 41.3845 23.76C40.9411 24.5767 40.6145 25.1483 40.4045 25.475C40.2178 25.7317 40.0545 25.8833 39.9145 25.93C39.7745 25.9767 39.5411 26 39.2145 26H36.0995C35.6095 26 35.2011 25.9183 34.8745 25.755C34.5711 25.5683 34.3145 25.335 34.1045 25.055C33.8945 24.775 33.7195 24.46 33.5795 24.11C33.4395 23.7367 33.3111 23.3517 33.1945 22.955C32.5178 20.6217 31.9228 18.6267 31.4095 16.97C30.9195 15.29 30.4995 13.89 30.1495 12.77C29.7995 11.65 29.5195 10.7633 29.3095 10.11C29.0995 9.43333 28.9361 8.92 28.8195 8.57C28.7028 8.19667 28.6211 7.95167 28.5745 7.835C28.5278 7.695 28.5045 7.60167 28.5045 7.555C28.5278 7.39167 28.6445 7.21667 28.8545 7.03C29.0645 6.84333 29.3328 6.75 29.6595 6.75C30.7328 6.75 31.6428 6.79667 32.3895 6.89C33.1595 6.96 33.7895 7.1 34.2795 7.31C34.7928 7.52 35.1778 7.81167 35.4345 8.185C35.7145 8.55833 35.9128 9.04833 36.0295 9.655C36.0528 9.81833 36.0995 10.145 36.1695 10.635C36.2395 11.125 36.3095 11.72 36.3795 12.42C36.4728 13.0967 36.5778 13.855 36.6945 14.695C36.8111 15.5117 36.9161 16.34 37.0095 17.18C37.1261 17.9967 37.2311 18.79 37.3245 19.56C37.4411 20.33 37.5461 20.995 37.6395 21.555ZM56.776 26.35C55.166 26.35 53.8243 26.1283 52.751 25.685C51.701 25.2183 50.861 24.5883 50.231 23.795C49.601 23.0017 49.1576 22.08 48.901 21.03C48.6443 19.9567 48.516 18.8133 48.516 17.6C48.516 16.2 48.6793 14.835 49.006 13.505C49.356 12.1517 49.9393 10.95 50.756 9.9C51.5726 8.85 52.646 8.01 53.976 7.38C55.3293 6.72667 57.0093 6.4 59.016 6.4C61.956 6.4 64.056 7.12333 65.316 8.57C66.5993 9.99333 67.241 12 67.241 14.59C67.241 15.3133 67.1826 16.1183 67.066 17.005C66.9726 17.8683 66.7743 18.7317 66.471 19.595C66.191 20.4583 65.7943 21.2983 65.281 22.115C64.791 22.9317 64.161 23.655 63.391 24.285C62.621 24.915 61.6876 25.4167 60.591 25.79C59.5176 26.1633 58.246 26.35 56.776 26.35ZM58.421 11.055C57.5343 11.055 56.8226 11.2883 56.286 11.755C55.7726 12.1983 55.376 12.7467 55.096 13.4C54.8393 14.03 54.6643 14.7067 54.571 15.43C54.501 16.13 54.466 16.725 54.466 17.215C54.466 18.755 54.711 19.8867 55.201 20.61C55.691 21.3333 56.391 21.695 57.301 21.695C58.1176 21.695 58.7826 21.4383 59.296 20.925C59.8326 20.4117 60.241 19.7933 60.521 19.07C60.8243 18.3467 61.0226 17.5883 61.116 16.795C61.2326 16.0017 61.291 15.3367 61.291 14.8C61.291 13.6333 61.0693 12.7233 60.626 12.07C60.206 11.3933 59.471 11.055 58.421 11.055Z" fill="#0F2852"/>
+        </svg>
+      </span>
+      <span class="doc-cats">
+        <span class="cat">Engineering Explainer</span>
+        <span class="cat blue">Builder · Page Routing &amp; Localization</span>
+      </span>
+    </div>
+
+    <h1>Which page does a user actually see?</h1>
+    <p class="lede">A homepage can exist in several versions — a <b>country variant</b> for a market, and a
+    <b>language localization</b> (a translation) inside it. Every user gets exactly one. Start simple, see the
+    tricky real case, then play.</p>
+
+    <div class="doc-meta">
+      <span class="m-badge"><span class="d"></span> Kept in sync with code</span>
+      <span class="m"><b>Audience:</b> Engineering · Support · Product</span>
+      <span class="m"><b>Updated:</b> Jun 2026</span>
+      <span class="m"><b>Owner:</b> Aamir Khan</span>
+      <span class="m"><b>v</b>1.0</span>
+    </div>
+  </header>
+
+  <div class="divider"></div>
+
+  <!-- ════════ SECTION 1 — TRY IT ════════ -->
+  <div class="section">
+    <div class="sec-head"><span class="num">1</span><h2>Try it</h2></div>
+    <p class="sec-sub">First, meet the workspace. Then set a user below — the served page updates live.</p>
+
+    <div class="setup">
+      <div class="row"><span class="k">Workspace</span>
+        <span class="v"><b>Acme Co.</b> — a site with one homepage at <code>/</code>.</span></div>
+      <div class="row"><span class="k">Default language</span>
+        <span class="v"><b>English</b>.<small>Every page is in English unless a localization translates it.</small></span></div>
+      <div class="row"><span class="k">Markets</span>
+        <span class="v">Acme targets <b>France</b>, <b>India</b> and <b>USA</b> — each gets its own country variant. France runs in French; India and USA in English.</span></div>
+      <div class="row"><span class="k">So <code>/</code> exists as</span>
+        <span class="v">
+          <span class="vbadge"><span class="kdot global">Global default</span> Everyone · English</span>
+          <span class="vbadge"><span class="kdot country">Country variant</span> France · French</span>
+          <span class="vbadge"><span class="kdot country">Country variant</span> India · English</span>
+          <span class="vbadge"><span class="kdot country">Country variant</span> USA · English</span>
+          <small>These four are the cards below. The rules pick one per user.</small>
+        </span></div>
+    </div>
+
+    <div class="picker">
+      <div class="picker-grp"><div class="picker-lbl"><span class="b">1</span> User country</div><div class="chips" id="ex-country"></div></div>
+      <div class="picker-grp"><div class="picker-lbl"><span class="b">2</span> User browser language</div><div class="chips" id="ex-lang"></div></div>
+    </div>
+
+    <div class="result-lbl">↓ they land on</div>
+    <div class="pages" id="ex-pages"></div>
+    <div class="trail" id="ex-trail">
+      <div class="gate" data-gate="1"><div class="ico">🌍</div><div class="q">Country page?</div><div class="verdict"></div></div>
+      <div class="arrow">›</div>
+      <div class="gate" data-gate="2"><div class="ico">💬</div><div class="q">Language page?</div><div class="verdict"></div></div>
+      <div class="arrow">›</div>
+      <div class="gate" data-gate="3"><div class="ico">🌐</div><div class="q">Everyone's page</div><div class="verdict"></div></div>
+    </div>
+    <div class="why" id="ex-why"></div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- ════════ SECTION 2 — THE TRICKY ONE ════════ -->
+  <div class="section">
+    <div class="sec-head"><span class="num">2</span><h2>The tricky one</h2><span class="tagx">this really happened</span></div>
+    <p class="sec-sub">Now France's country variant is in <b>English</b>, and French is a <b>localization</b> sitting
+    inside it. France holds two pages — so language has to break the tie.</p>
+
+    <div class="setup">
+      <div class="row"><span class="k">Same workspace</span>
+        <span class="v">but France's market got a proper translation. Its country variant stays <b>English</b>; the French page becomes a <b>localization of it</b>.</span></div>
+      <div class="row"><span class="k">So France now has</span>
+        <span class="v">
+          <span class="vbadge"><span class="kdot country">Country variant</span> France · English</span>
+          <span class="vbadge"><span class="kdot language">Language localization</span> France · French</span>
+          <small>A localization always lives <i>inside</i> a country variant — it's the same page, translated.</small>
+        </span></div>
+      <div class="row"><span class="k">Plus the</span>
+        <span class="v"><span class="vbadge"><span class="kdot global">Global default</span> Everyone · English</span> for users no country claims.</span></div>
+    </div>
+
+    <div class="picker">
+      <div class="picker-grp"><div class="picker-lbl"><span class="b">1</span> User country</div><div class="chips" id="tb-country"></div></div>
+      <div class="picker-grp"><div class="picker-lbl"><span class="b">2</span> User browser language</div><div class="chips" id="tb-lang"></div></div>
+    </div>
+
+    <div class="result-lbl">↓ they land on</div>
+    <div class="pages three" id="tb-pages"></div>
+    <div class="trail" id="tb-trail">
+      <div class="gate" data-gate="1"><div class="ico">🌍</div><div class="q">Country page?</div><div class="verdict"></div></div>
+      <div class="arrow">›</div>
+      <div class="gate" data-gate="2"><div class="ico">💬</div><div class="q">Language page?</div><div class="verdict"></div></div>
+      <div class="arrow">›</div>
+      <div class="gate" data-gate="3"><div class="ico">🌐</div><div class="q">Everyone's page</div><div class="verdict"></div></div>
+    </div>
+    <div class="why" id="tb-why"></div>
+
+    <div class="mini-div">Every France outcome</div>
+    <div class="examples" id="tb-examples"></div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- ════════ SECTION 3 — PLAY ════════ -->
+  <div class="section">
+    <div class="sec-head"><span class="num">3</span><h2>Test yourself</h2>
+      <div class="score"><span class="chip">Score <b id="score">0</b></span><span class="chip streak">Streak <b id="streak">0</b> 🔥</span></div></div>
+    <p class="sec-sub">A bigger workspace — France <b>and</b> India each have a localization. Deal a user, then
+    guess their page.</p>
+
+    <div class="game-bar">
+      <button class="deal" id="dealBtn">🎲 Deal a random user</button>
+      <span class="round" id="round">Round 0</span>
+    </div>
+
+    <div class="stage" id="stage" hidden>
+      <div class="stage-av" id="stage-av"></div>
+      <div><div class="stage-name" id="stage-name"></div><div class="stage-meta" id="stage-meta"></div></div>
+      <div class="bubble" id="stage-q"></div>
+    </div>
+
+    <details class="roster-wrap"><summary>or pick someone yourself ▾</summary>
+      <div class="visitors" id="visitors"></div>
+    </details>
+
+    <div class="guess-lbl" id="guess-lbl" hidden>Tap the page you think they'll get 👇</div>
+    <div class="pages three" id="pages"></div>
+
+    <div class="board" id="board">
+      <div class="trail">
+        <div class="gate" data-gate="1"><div class="ico">🌍</div><div class="q">Same country?</div><div class="verdict"></div></div>
+        <div class="arrow">›</div>
+        <div class="gate" data-gate="2"><div class="ico">💬</div><div class="q">Same language?</div><div class="verdict"></div></div>
+        <div class="arrow">›</div>
+        <div class="gate" data-gate="3"><div class="ico">🌐</div><div class="q">Everyone's page</div><div class="verdict"></div></div>
+      </div>
+      <div class="why" id="why"></div>
+      <div class="next"><button id="nextBtn">🎲 Next user →</button></div>
+    </div>
+  </div>
+
+  <!-- RULES -->
+  <div class="rules">
+    <h3>The whole rulebook</h3>
+    <ol>
+      <li><b>Country first.</b> Is there a page for the user's country? They get it — even over their language.</li>
+      <li><b>Language breaks ties.</b> If a country has two pages, the one in the user's language wins; otherwise the country's default-language page.</li>
+      <li><b>Then language, then everyone.</b> No country page at all? Match their language anywhere. Still nothing? The global page.</li>
+    </ol>
+    <div class="sub">Section 2 is rule 2 — the <code>select_country_match_by_language</code> tiebreak. Before it
+    existed, France users got whichever of the two pages the database returned first (the English one), even with
+    a French browser.</div>
+  </div>
+
+</div>
+
+<script>
+/* ────────────────────────────────────────────────────────────────────────
+   country=null is the GLOBAL page. Site default language = 'en'.
+   Precedence: country (with a language tiebreak INSIDE the country) ▸ language ▸ global.
+   ──────────────────────────────────────────────────────────────────────── */
+const DEFAULT_LANG = 'en';
+const $ = id => document.getElementById(id);
+const COUNTRY_NAMES = {FR:'France',IN:'India',US:'USA',JP:'Japan',BR:'Brazil'};
+const cName = c => c ? (COUNTRY_NAMES[c]||c) : 'an unlisted country';
+const LANG_NAMES = {en:'English', fr:'French', hi:'Hindi', pt:'Portuguese'};
+const KIND_LABEL = {global:'Global default', country:'Country variant', language:'Language localization'};
+
+/* Faithful matcher: country group → language tiebreak → language → global. */
+function decide(pages, country, lang){
+  const countryMatches = country ? pages.filter(p => p.country === country) : [];
+  if(countryMatches.length){
+    const byLang = countryMatches.find(p => p.lang === lang);            // tiebreak inside country
+    if(byLang) return {page:byLang, gate:1, within:'lang'};
+    const byDefault = countryMatches.find(p => p.lang === DEFAULT_LANG);
+    if(byDefault) return {page:byDefault, gate:1, within:'default'};
+    return {page:countryMatches[0], gate:1, within:'first'};
+  }
+  const langMatches = pages.filter(p => p.lang === lang);
+  if(langMatches.length) return {page: langMatches.find(p=>!p.country) || langMatches[0], gate:2};
+  return {page: pages.find(p=>!p.country) || pages[0], gate:3};
+}
+
+/* country-code badge (robust where flag emoji don't render) */
+function flagCell(p){
+  return p.kind==='global' ? `<div class="cflag all">🌐</div>` : `<div class="cflag">${p.code}</div>`;
+}
+function paintPages(containerId, pages){
+  $(containerId).innerHTML = pages.map(p=>`
+    <div class="page" data-id="${p.id}">
+      <div class="kind ${p.kind}">${KIND_LABEL[p.kind]}</div>
+      ${flagCell(p)}
+      <div class="ttl">${p.ttl}</div>
+      <div class="tags">${p.tags}</div>
+    </div>`).join('');
+}
+function highlightWinner(containerId, winId, keep){
+  for(const el of $(containerId).querySelectorAll('.page')){
+    el.classList.remove('win','dim');
+    if(el.dataset.id === winId) el.classList.add('win');
+    else if(!keep || !keep.includes(el.dataset.id)) el.classList.add('dim');
+  }
+}
+function renderChips(containerId, options, value, onChange){
+  const el = $(containerId);
+  el.innerHTML = options.map(o=>`<button class="chip-btn${o.v===value?' active':''}" data-v="${o.v}">${o.label}</button>`).join('');
+  for(const b of el.querySelectorAll('.chip-btn')){
+    b.addEventListener('click', ()=>{ for(const x of el.querySelectorAll('.chip-btn')) x.classList.remove('active');
+      b.classList.add('active'); onChange(b.dataset.v); });
+  }
+}
+const LANG_OPTS = [{v:'en',label:'English'},{v:'fr',label:'French'},{v:'hi',label:'Hindi'}];
+
+/* ════════ SECTION 1 ════════ */
+const PAGES1 = [
+  {id:'fr', code:'FR', ttl:'France',   lang:'fr', country:'FR',  kind:'country', tags:'France only · French'},
+  {id:'in', code:'IN', ttl:'India',    lang:'en', country:'IN',  kind:'country', tags:'India only · English'},
+  {id:'us', code:'US', ttl:'USA',      lang:'en', country:'US',  kind:'country', tags:'USA only · English'},
+  {id:'gl', code:'ALL',ttl:'Everyone', lang:'en', country:null,  kind:'global',  tags:'all countries · English'},
+];
+const COUNTRY_OPTS = [
+  {v:'',label:'🌐 Anywhere else'},{v:'FR',label:'France'},{v:'IN',label:'India'},
+  {v:'US',label:'USA'},{v:'JP',label:'Japan'},{v:'BR',label:'Brazil'}];
+const ex = {country:'FR', lang:'en'};
+
+function paintBasicTrail(trailEl, r, country, lang){
+  const g = [...trailEl.querySelectorAll('.gate')];
+  const verdicts = {
+    1: r.gate===1 ? `✓ ${r.page.ttl} is for ${cName(country)}` : `✗ no ${cName(country)} page`,
+    2: r.gate===2 ? `✓ speaks ${LANG_NAMES[lang]}` : (r.gate<2 ? '—' : `✗ no ${LANG_NAMES[lang]} page`),
+    3: r.gate===3 ? '✓ falls back here' : '—'
+  };
+  g.forEach((el,i)=>{ const n=i+1; el.className='gate';
+    if(n<r.gate) el.classList.add('fail'); else if(n===r.gate) el.classList.add('pass');
+    el.querySelector('.verdict').textContent = verdicts[n]; });
+}
+function initExplainer(){
+  paintPages('ex-pages', PAGES1);
+  renderChips('ex-country', COUNTRY_OPTS, ex.country, v=>{ ex.country=v; runExplainer(); });
+  renderChips('ex-lang', LANG_OPTS, ex.lang, v=>{ ex.lang=v; runExplainer(); });
+  runExplainer();
+}
+function runExplainer(){
+  const country = ex.country || null, lang = ex.lang;
+  const r = decide(PAGES1, country, lang);
+  highlightWinner('ex-pages', r.page.id);
+  paintBasicTrail($('ex-trail'), r, country, lang);
+  const reason = r.gate===1
+    ? `<b>${cName(country)}</b> has its own page — country wins, even over ${LANG_NAMES[lang]}.`
+    : r.gate===2 ? `No page for ${cName(country)}, so we matched the <b>${LANG_NAMES[lang]}</b> version.`
+    : `No country page and no ${LANG_NAMES[lang]} page — so the <b>global</b> page is served.`;
+  $('ex-why').className='why';
+  $('ex-why').innerHTML = `A user in <b>${cName(country)}</b> with a <b>${LANG_NAMES[lang]}</b> browser sees
+     <b>${r.page.ttl}</b>. ${reason}`;
+}
+
+/* ════════ SECTION 2 — France twins ════════ */
+const PAGES2 = [
+  {id:'fr-en', code:'FR', ttl:'France · English', lang:'en', country:'FR', kind:'country',  tags:"France's country page"},
+  {id:'fr-fr', code:'FR', ttl:'France · French',  lang:'fr', country:'FR', kind:'language', tags:'translation of France · English'},
+  {id:'gl',    code:'ALL',ttl:'Everyone',         lang:'en', country:null, kind:'global',   tags:'served when nothing else fits'},
+];
+const TB_COUNTRY_OPTS = [{v:'FR',label:'France'},{v:'',label:'🌐 Anywhere else'}];
+const tb = {country:'FR', lang:'fr'};
+
+function paintTwinTrail(trailEl, r, country, lang){
+  const g = [...trailEl.querySelectorAll('.gate')];
+  let g1;
+  if(r.gate===1){
+    g1 = r.within==='lang' ? `✓ ${LANG_NAMES[lang]} → ${r.page.ttl}`
+                           : `✗ no ${LANG_NAMES[lang]} page → France default (English)`;
+  } else { g1 = `✗ no ${cName(country)} page`; }
+  const verdicts = {
+    1: g1,
+    2: r.gate===2 ? `✓ speaks ${LANG_NAMES[lang]}` : (r.gate<2 ? '—' : `✗ no ${LANG_NAMES[lang]} page`),
+    3: r.gate===3 ? '✓ falls back here' : '—'
+  };
+  g.forEach((el,i)=>{ const n=i+1; el.className='gate';
+    if(n<r.gate) el.classList.add('fail'); else if(n===r.gate) el.classList.add('pass');
+    el.querySelector('.verdict').textContent = verdicts[n]; });
+}
+function initTwins(){
+  paintPages('tb-pages', PAGES2);
+  renderChips('tb-country', TB_COUNTRY_OPTS, tb.country, v=>{ tb.country=v; runTwins(); });
+  renderChips('tb-lang', LANG_OPTS, tb.lang, v=>{ tb.lang=v; runTwins(); });
+  const rows = [{c:'FR',l:'fr'},{c:'FR',l:'en'},{c:'FR',l:'hi'}].map(e=>{
+    const r = decide(PAGES2, e.c, e.l);
+    return `<div class="ex"><span class="inp">France user + ${LANG_NAMES[e.l]} browser</span>
+      <span class="ar">→</span><span class="res">${r.page.ttl}</span></div>`;
+  }).join('');
+  $('tb-examples').innerHTML = rows;
+  runTwins();
+}
+function runTwins(){
+  const country = tb.country || null, lang = tb.lang;
+  const r = decide(PAGES2, country, lang);
+  highlightWinner('tb-pages', r.page.id);
+  paintTwinTrail($('tb-trail'), r, country, lang);
+  let reason;
+  if(r.gate===1){
+    reason = r.page.lang === lang
+      ? `France has two pages; the <b>${LANG_NAMES[lang]}</b> browser matches <b>${r.page.ttl}</b> directly.`
+      : `France has two pages; a <b>${LANG_NAMES[lang]}</b> browser matches neither, so France's default — <b>${r.page.ttl}</b> — is served.`;
+  } else if(r.gate===2){ reason = `No page is tagged ${cName(country)}, so the <b>${LANG_NAMES[lang]}</b> match wins.`; }
+  else { reason = `No country and no ${LANG_NAMES[lang]} page — the <b>global</b> page is served.`; }
+  $('tb-why').className='why';
+  $('tb-why').innerHTML = `A user in <b>${cName(country)}</b> with a <b>${LANG_NAMES[lang]}</b> browser sees
+     <b>${r.page.ttl}</b>. ${reason}`;
+}
+
+/* ════════ SECTION 3 — the game (bigger workspace) ════════ */
+const PAGES3 = [
+  {id:'gl',   code:'ALL',ttl:'Everyone',       lang:'en', country:null, kind:'global',   tags:'all countries · English'},
+  {id:'fr-en',code:'FR', ttl:'France · Eng',   lang:'en', country:'FR', kind:'country',  tags:"France's country page"},
+  {id:'fr-fr',code:'FR', ttl:'France · French',lang:'fr', country:'FR', kind:'language', tags:'France, translated'},
+  {id:'in-en',code:'IN', ttl:'India · Eng',    lang:'en', country:'IN', kind:'country',  tags:"India's country page"},
+  {id:'in-hi',code:'IN', ttl:'India · Hindi',  lang:'hi', country:'IN', kind:'language', tags:'India, translated'},
+  {id:'us-en',code:'US', ttl:'USA · Eng',      lang:'en', country:'US', kind:'country',  tags:"USA's country page"},
+];
+const VISITORS = [
+  {name:'Amélie', av:'👩', country:'FR', lang:'fr', langLabel:'French'},     // FR + fr → France · French (localization)
+  {name:'Pierre', av:'🧑', country:'FR', lang:'en', langLabel:'English'},    // FR + en → France · Eng (country variant)
+  {name:'Raj',    av:'🧔', country:'IN', lang:'hi', langLabel:'Hindi'},      // IN + hi → India · Hindi (localization)
+  {name:'Tyler',  av:'👨', country:'US', lang:'fr', langLabel:'French'},     // US + fr → USA · Eng (country wins, default)
+  {name:'Mei',    av:'👩', country:'JP', lang:'en', langLabel:'English'},    // JP + en → Everyone (no country, global)
+  {name:'Bruno',  av:'🧑', country:'BR', lang:'pt', langLabel:'Portuguese'}, // BR + pt → Everyone (nothing matches)
+];
+const gm = {visitor:null, guess:null, revealed:false, score:0, streak:0, round:0, rolling:false};
+
+function initGame(){
+  $('visitors').innerHTML = VISITORS.map((v,i)=>`
+    <div class="visitor" data-i="${i}"><div class="av">${v.av}</div>
+      <div><div class="nm">${v.name}</div>
+        <div class="meta"><b>${cName(v.country)}</b> · ${v.langLabel} browser</div></div></div>`).join('');
+  for(const el of document.querySelectorAll('#visitors .visitor')) el.addEventListener('click', ()=> pickManual(+el.dataset.i));
+  paintPages('pages', PAGES3);
+  for(const el of $('pages').querySelectorAll('.page')) el.addEventListener('click', ()=> guess(el.dataset.id));
+  $('dealBtn').addEventListener('click', dealRandom);
+}
+// Paint the "now playing" challenger card.
+function showStage(v, q){
+  $('stage').hidden = false;
+  $('stage-av').textContent = v.av;
+  $('stage-name').textContent = v.name;
+  $('stage-meta').textContent = `${cName(v.country)} · ${v.langLabel} browser`;
+  $('stage-q').textContent = q;
+}
+// Lock in a user and open the guessing phase.
+function activateUser(i){
+  gm.visitor = VISITORS[i]; gm.guess=null; gm.revealed=false;
+  showStage(gm.visitor, 'Which page do I land on? 🤔');
+  for(const el of document.querySelectorAll('#visitors .visitor')) el.classList.toggle('sel', +el.dataset.i===i);
+  $('pages').classList.add('armed'); resetGameBoard();
+  $('guess-lbl').hidden = false;
+}
+// Slot-machine roll: flash random users, slow down, settle on one.
+function dealRandom(){
+  if(gm.rolling) return;
+  gm.rolling = true; gm.round++; $('round').textContent = `Round ${gm.round}`;
+  $('stage').hidden = false; $('stage').classList.add('rolling');
+  $('guess-lbl').hidden = true; $('pages').classList.remove('armed'); resetGameBoard();
+  $('dealBtn').disabled = true;
+  const final = Math.floor(Math.random() * VISITORS.length);
+  let ticks = 0;
+  const roll = ()=>{
+    showStage(VISITORS[Math.floor(Math.random()*VISITORS.length)], '🎲 rolling…');
+    if(++ticks < 9){ setTimeout(roll, 55 + ticks*14); }     // ease-out: each flash slower
+    else { gm.rolling = false; $('stage').classList.remove('rolling'); $('dealBtn').disabled = false; activateUser(final); }
+  };
+  roll();
+}
+function pickManual(i){ if(gm.rolling) return; gm.round++; $('round').textContent = `Round ${gm.round}`; activateUser(i); }
+function guess(pageId){
+  if(!gm.visitor || gm.revealed || gm.rolling) return;
+  $('guess-lbl').hidden = true;
+  gm.guess = pageId; gm.revealed = true;
+  $('pages').classList.remove('armed');
+  document.querySelector(`#pages .page[data-id="${pageId}"]`).classList.add('guess');
+  runGatesAnimated(decide(PAGES3, gm.visitor.country, gm.visitor.lang), pageId);
+}
+function runGatesAnimated(r, guessId){
+  $('board').classList.add('show');
+  const v = gm.visitor, gates = [...$('board').querySelectorAll('.gate')];
+  const verdicts = {
+    1: r.gate===1 ? `✓ a page for ${cName(v.country)}` : `✗ no ${cName(v.country)} page`,
+    2: r.gate===2 ? `✓ speaks ${v.langLabel}` : (r.gate<2 ? '' : `✗ no ${v.langLabel} page`),
+    3: r.gate===3 ? '✓ falls back here' : ''
+  };
+  let step = 0;
+  const tick = ()=>{
+    if(step>0){
+      const prev = gates[step-1]; prev.classList.remove('checking');
+      prev.classList.add(r.gate===step ? 'pass' : 'fail');
+      prev.querySelector('.verdict').textContent = verdicts[step];
+      if(r.gate===step){ finishGame(r, guessId); return; }
+    }
+    if(step<r.gate){ const el = gates[step]; el.classList.add('checking');
+      el.querySelector('.verdict').textContent = 'checking…'; step++; setTimeout(tick, 750); }
+  };
+  tick();
+}
+function finishGame(r, guessId){
+  highlightWinner('pages', r.page.id, [guessId]);
+  const correct = guessId === r.page.id, v = gm.visitor;
+  let reason;
+  if(r.gate===1){
+    if(r.within==='lang' && r.page.kind==='language')
+      reason = `<b>${cName(v.country)}</b> has a page, and its <b>${v.langLabel}</b> localization matches their browser.`;
+    else if(r.within==='lang')
+      reason = `<b>${cName(v.country)}</b> already has a page in <b>${v.langLabel}</b>.`;
+    else
+      reason = `<b>${cName(v.country)}</b> has a page; their <b>${v.langLabel}</b> browser matches no localization, so they get ${cName(v.country)}'s default.`;
+  } else if(r.gate===2){ reason = `no page for ${cName(v.country)}, so Levo matched their <b>${v.langLabel}</b> browser.`; }
+  else { reason = `no country and no language match, so they get the <b>global</b> page.`; }
+  const why = $('why'); why.className = 'why ' + (correct?'right':'wrong');
+  why.innerHTML = `${correct?'🎉 <b>Nailed it!</b>':'❌ <b>Not quite.</b>'} ${v.name} sees <b>${r.page.ttl}</b> — ${reason}`;
+  if(correct){ gm.score+=10; gm.streak+=1; burst(); } else { gm.streak=0; }
+  $('score').textContent = gm.score; $('streak').textContent = gm.streak;
+}
+function resetGameBoard(){
+  $('board').classList.remove('show');
+  for(const el of $('board').querySelectorAll('.gate')){ el.className='gate'; el.querySelector('.verdict').textContent=''; }
+  for(const p of $('pages').querySelectorAll('.page')) p.className='page';
+}
+$('nextBtn').addEventListener('click', dealRandom);
+function burst(){
+  const colors=['#0867ec','#ec0867','#10b981','#f4b400'];
+  for(let i=0;i<22;i++){ const c=document.createElement('div'); c.className='confetti';
+    c.style.left=(40+Math.random()*20)+'%'; c.style.background=colors[i%colors.length];
+    c.style.animationDelay=(Math.random()*.25)+'s'; document.body.appendChild(c); setTimeout(()=>c.remove(),1400); }
+}
+
+// Self-contained favicon, built from the inlined Levo mark (no network).
+const _logo = document.querySelector('.doc-logo svg');
+if(_logo) $('favicon').href = 'data:image/svg+xml,' + encodeURIComponent(_logo.outerHTML);
+
+initExplainer();
+initTwins();
+initGame();
+</script>
+</body>
+</html>
