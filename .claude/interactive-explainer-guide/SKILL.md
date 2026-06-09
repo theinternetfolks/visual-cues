@@ -46,20 +46,22 @@ All three acts share **one** `decide()` function and **one** card renderer, so t
 
 ## The Levo visual standard
 
-Light, **warm** theme — calm and minimal, colourful but never loud (aim for a clean docs site, not a busy dashboard). Drop this `:root` block in verbatim:
+Light, minimal theme — calm and uncluttered, colourful but low-key (aim for a clean docs site, not a busy dashboard). **Colour is intentionally swappable**: everything keys off a single `--accent` token, so the whole look re-skins from one line. The placeholder accent below is Levo blue — replace it with the official Levo accent when one is chosen. Drop this `:root` block in verbatim:
 
 ```css
 :root{
-  /* warm paper base — not cold grey */
-  --bg:#faf8f5; --card:#ffffff; --ink:#1a1a1a; --muted:#6b6560; --line:#e8e4df; --locked:#d1cdc8;
-  /* soft, restrained accents — one colour per idea, pastel tints for fills */
-  --blue:#2563eb;   --blue-soft:#eff6ff;
-  --green:#16a34a;  --green-soft:#f0fdf4;
-  --amber:#d97706;  --amber-soft:#fffbeb;
-  --teal:#0d9488;   --teal-soft:#f0fdfa;
-  --accent:#e8590c; --accent-soft:#fff4ed;   /* primary CTA / "your pick" */
-  --grey-soft:#f5f4f2;
-  --shadow:0 1px 3px rgba(28,25,23,.06),0 1px 2px rgba(28,25,23,.04); --r:16px;
+  /* neutral light base */
+  --bg:#fafafa; --card:#ffffff; --ink:#1a1d21; --muted:#6b7280; --line:#ececec; --locked:#d1d5db;
+  /* ONE accent — swap this when the official Levo accent is picked */
+  --accent:#0867ec; --accent-soft:#eaf1fe;
+  /* soft tints for sections / semantics (low-saturation, used as fills) */
+  --blue:#0867ec;  --blue-soft:#eaf1fe;
+  --green:#16a34a; --green-soft:#e9f9ef;
+  --amber:#d97706; --amber-soft:#fff6e6;
+  --teal:#0d9488;  --teal-soft:#e7faf6;
+  --rose:#ec0867;  --rose-soft:#fdeaf1;
+  --grey-soft:#f3f4f6;
+  --shadow:0 1px 3px rgba(17,24,39,.06),0 1px 2px rgba(17,24,39,.04); --r:16px;
 }
 ```
 
@@ -73,10 +75,10 @@ Light, **warm** theme — calm and minimal, colourful but never loud (aim for a 
   body{font:16px/1.55 "Inter",system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
   code{font:13px "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
   ```
-- **Colour discipline (this is the point).** Warm paper background, near-black warm text. **One** restrained accent (orange) for the primary action. Give each section / idea **one** soft pastel tint (blue, amber, green, teal): a tinted fill (`*-soft`) with the matching saturated colour for text/numerals. **Never** stack saturated gradients or use the loud blue→pink look — tints do the colouring, not gradients.
+- **Colour discipline (this is the point) — key everything off `--accent`.** Calm neutral base, near-black text. Use **one** accent for the primary action and the reader's own choices, referenced only via `--accent`/`--accent-soft` so it re-skins from one place. Give each section / idea **one** soft tint fill (`*-soft`) with the matching colour for text/numerals (semantics: green = success, rose = negative, amber = caution). Low-saturation and minimal — **never** stack gradients or use the loud blue→pink look; tints do the colouring, not gradients.
 - **Section markers:** soft tinted tiles, a *different* pastel per act (e.g. act 1 blue, act 2 amber, act 3 green) — `background:var(--blue-soft);color:var(--blue)`, etc.
 - **Radius:** 16px cards, 12px controls, 999px pills. **Shadows:** soft and low (`var(--shadow)`).
-- **Confetti colours:** `['#2563eb','#e8590c','#16a34a','#d97706']`.
+- **Confetti colours:** `['#0867ec','#16a34a','#d97706','#ec0867']`.
 
 ### Logo + favicon (use the real asset)
 

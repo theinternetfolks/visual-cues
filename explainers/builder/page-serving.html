@@ -44,16 +44,18 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
 <style>
   :root{
-    /* warm paper base */
-    --bg:#faf8f5; --card:#ffffff; --ink:#1a1a1a; --muted:#6b6560; --line:#e8e4df; --locked:#d1cdc8;
-    /* soft, restrained accents — one colour per idea */
-    --blue:#2563eb; --blue-soft:#eff6ff;
-    --green:#16a34a; --green-soft:#f0fdf4;
-    --amber:#d97706; --amber-soft:#fffbeb;
-    --teal:#0d9488; --teal-soft:#f0fdfa;
-    --accent:#e8590c; --accent-soft:#fff4ed;
-    --grey-soft:#f5f4f2;
-    --shadow:0 1px 3px rgba(28,25,23,.06),0 1px 2px rgba(28,25,23,.04); --r:16px;
+    /* neutral light base */
+    --bg:#fafafa; --card:#ffffff; --ink:#1a1d21; --muted:#6b7280; --line:#ececec; --locked:#d1d5db;
+    /* ONE accent — swap when the official Levo accent is chosen (placeholder: Levo blue) */
+    --accent:#0867ec; --accent-soft:#eaf1fe;
+    /* soft tints for sections / semantics */
+    --blue:#0867ec; --blue-soft:#eaf1fe;
+    --green:#16a34a; --green-soft:#e9f9ef;
+    --amber:#d97706; --amber-soft:#fff6e6;
+    --teal:#0d9488; --teal-soft:#e7faf6;
+    --rose:#ec0867; --rose-soft:#fdeaf1;
+    --grey-soft:#f3f4f6;
+    --shadow:0 1px 3px rgba(17,24,39,.06),0 1px 2px rgba(17,24,39,.04); --r:16px;
   }
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--ink);
@@ -113,7 +115,7 @@
   .chips{display:flex;flex-wrap:wrap;gap:8px}
   .chip-btn{background:#fff;border:2px solid var(--line);border-radius:12px;padding:11px 16px;font:700 14.5px inherit;color:var(--ink);cursor:pointer;transition:all .12s}
   .chip-btn:hover{border-color:var(--blue);transform:translateY(-2px);box-shadow:var(--shadow)}
-  .chip-btn.active{background:var(--blue);border-color:var(--blue);color:#fff;box-shadow:0 6px 16px rgba(37,99,235,.22)}
+  .chip-btn.active{background:var(--blue);border-color:var(--blue);color:#fff;box-shadow:0 6px 16px rgba(8,103,236,.22)}
 
   .result-lbl{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:0 0 12px}
 
@@ -140,14 +142,14 @@
   .gate .ico{font-size:22px} .gate .q{font-weight:700;font-size:13px;margin-top:5px}
   .gate .verdict{font-size:11.5px;color:var(--muted);margin-top:3px;min-height:15px;font-weight:600}
   .gate.checking{border-style:solid;border-color:var(--blue);background:var(--blue-soft);animation:pulse .7s ease infinite alternate}
-  @keyframes pulse{to{box-shadow:0 0 0 5px rgba(37,99,235,.12)}}
+  @keyframes pulse{to{box-shadow:0 0 0 5px rgba(8,103,236,.12)}}
   .gate.pass{border-style:solid;border-color:var(--green);background:var(--green-soft)} .gate.pass .verdict{color:var(--green)}
   .gate.fail{opacity:.5}.gate.fail .verdict{color:var(--muted)}
   .arrow{align-self:center;color:var(--line);font-size:18px;font-weight:700}
 
   .why{margin-top:14px;padding:14px 16px;border-radius:12px;font-size:15px;background:var(--blue-soft);border:1px solid #dbeafe}
   .why b{font-weight:700}
-  .why.right{background:var(--green-soft);border-color:#bbf7d0} .why.wrong{background:var(--accent-soft);border-color:#fed7aa}
+  .why.right{background:var(--green-soft);border-color:#bbf7d0} .why.wrong{background:var(--rose-soft);border-color:#f8cfdf}
 
   .mini-div{display:flex;align-items:center;gap:14px;margin:30px 0 16px;color:var(--muted);font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.08em}
   .mini-div::before,.mini-div::after{content:"";flex:1;height:1px;background:var(--line)}
@@ -158,7 +160,7 @@
   /* game */
   .score{display:flex;gap:8px;margin-left:auto}
   .score .chip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600;box-shadow:var(--shadow)}
-  .score .chip b{color:var(--blue)} .score .chip.streak b{color:var(--accent)}
+  .score .chip b{color:var(--blue)} .score .chip.streak b{color:var(--amber)}
   .visitors{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:18px}
   .visitor{background:var(--card);border:2px solid var(--line);border-radius:var(--r);padding:12px 16px 12px 12px;display:flex;align-items:center;gap:12px;cursor:pointer;box-shadow:var(--shadow);transition:transform .12s,border-color .12s;min-width:212px}
   .visitor:hover{transform:translateY(-2px);border-color:var(--blue)} .visitor.sel{border-color:var(--blue);background:var(--blue-soft)}
@@ -176,7 +178,7 @@
   .hint{color:var(--muted);font-size:13px;margin-top:10px}
   .game-bar{display:flex;align-items:center;gap:14px;margin-bottom:16px;flex-wrap:wrap}
   .deal{background:var(--accent);color:#fff;border:none;border-radius:999px;
-    padding:13px 24px;font:800 15px inherit;cursor:pointer;box-shadow:0 6px 16px rgba(232,89,12,.22);transition:transform .12s}
+    padding:13px 24px;font:800 15px inherit;cursor:pointer;box-shadow:0 6px 16px rgba(8,103,236,.22);transition:transform .12s}
   .deal:hover{transform:translateY(-2px)} .deal:active{transform:translateY(0)} .deal:disabled{opacity:.6;cursor:default;transform:none}
   .round{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 16px;font-weight:700;font-size:13px;color:var(--muted)}
   .stage{display:flex;align-items:center;gap:16px;background:linear-gradient(135deg,var(--accent-soft),#fff);
@@ -641,7 +643,7 @@ function resetGameBoard(){
 }
 $('nextBtn').addEventListener('click', dealRandom);
 function burst(){
-  const colors=['#2563eb','#e8590c','#16a34a','#d97706'];
+  const colors=['#0867ec','#16a34a','#d97706','#ec0867'];
   for(let i=0;i<22;i++){ const c=document.createElement('div'); c.className='confetti';
     c.style.left=(40+Math.random()*20)+'%'; c.style.background=colors[i%colors.length];
     c.style.animationDelay=(Math.random()*.25)+'s'; document.body.appendChild(c); setTimeout(()=>c.remove(),1400); }
