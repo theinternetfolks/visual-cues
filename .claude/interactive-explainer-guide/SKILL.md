@@ -17,7 +17,7 @@ The reference implementation is **`explainers/builder/page-serving.html`** (page
 
 ## The four non-negotiables
 
-1. **One self-contained file. No build, no network, works offline.** Everything inline — CSS, JS, logo, favicon. The reader double-clicks the `.html` and it just works. No CDN links (they break offline and rot), no npm, no framework.
+1. **One self-contained file, works offline-friendly.** Everything inline — CSS, JS, logo, favicon — so the reader double-clicks the `.html` and it just works. The **one** allowed external resource is the Google Fonts stylesheet for Inter + JetBrains Mono, and always behind a system-font fallback so the page still reads if it fails to load. No other CDN links (they break offline and rot), no npm, no framework.
 
 2. **Port the real logic 1:1 — don't describe it.** The heart of the file is a pure JS function (we call it `decide()`) that is a faithful translation of the production code. The explainer is only trustworthy if it computes the same answer the real system would. Describe-in-prose explainers lie the moment the code changes. When you port, name the source files in a comment and keep the port honest.
 
@@ -46,20 +46,37 @@ All three acts share **one** `decide()` function and **one** card renderer, so t
 
 ## The Levo visual standard
 
-Light theme, Levo brand. Drop this `:root` block in verbatim:
+Light, **warm** theme — calm and minimal, colourful but never loud (aim for a clean docs site, not a busy dashboard). Drop this `:root` block in verbatim:
 
 ```css
 :root{
-  --blue:#0867ec; --pink:#ec0867; --bg:#f4f5f6; --card:#ffffff;
-  --line:#eaebed; --ink:#1a1d21; --muted:#9a9ea6; --green:#10b981;
-  --blue-soft:#eaf1fe; --pink-soft:#fdeaf1; --green-soft:#e7f7f1; --grey-soft:#eef0f2;
-  --shadow:0 6px 24px rgba(16,22,40,.06); --r:16px;
+  /* warm paper base — not cold grey */
+  --bg:#faf8f5; --card:#ffffff; --ink:#1a1a1a; --muted:#6b6560; --line:#e8e4df; --locked:#d1cdc8;
+  /* soft, restrained accents — one colour per idea, pastel tints for fills */
+  --blue:#2563eb;   --blue-soft:#eff6ff;
+  --green:#16a34a;  --green-soft:#f0fdf4;
+  --amber:#d97706;  --amber-soft:#fffbeb;
+  --teal:#0d9488;   --teal-soft:#f0fdfa;
+  --accent:#e8590c; --accent-soft:#fff4ed;   /* primary CTA / "your pick" */
+  --grey-soft:#f5f4f2;
+  --shadow:0 1px 3px rgba(28,25,23,.06),0 1px 2px rgba(28,25,23,.04); --r:16px;
 }
 ```
 
-- **Font:** Inter / system-ui. **Radius:** 16px cards, 12px controls, 999px pills. **Shadows:** soft, low-opacity.
-- **The brand gradient** (`linear-gradient(135deg,var(--blue),var(--pink))`) is for accents — section numbers, the deal button, confetti.
-- **Confetti colours:** `['#0867ec','#ec0867','#10b981','#f4b400']`.
+- **Fonts:** **Inter** (UI, weights 400–800) + **JetBrains Mono** (code). Load once from Google Fonts, with a system fallback:
+  ```html
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  ```
+  ```css
+  body{font:16px/1.55 "Inter",system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  code{font:13px "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+  ```
+- **Colour discipline (this is the point).** Warm paper background, near-black warm text. **One** restrained accent (orange) for the primary action. Give each section / idea **one** soft pastel tint (blue, amber, green, teal): a tinted fill (`*-soft`) with the matching saturated colour for text/numerals. **Never** stack saturated gradients or use the loud blue→pink look — tints do the colouring, not gradients.
+- **Section markers:** soft tinted tiles, a *different* pastel per act (e.g. act 1 blue, act 2 amber, act 3 green) — `background:var(--blue-soft);color:var(--blue)`, etc.
+- **Radius:** 16px cards, 12px controls, 999px pills. **Shadows:** soft and low (`var(--shadow)`).
+- **Confetti colours:** `['#2563eb','#e8590c','#16a34a','#d97706']`.
 
 ### Logo + favicon (use the real asset)
 
@@ -150,7 +167,7 @@ Then a `<div class="divider">` to separate the header from Act 1. **Don't write 
 
 - **Flag emoji (`🇫🇷` `🇯🇵`) render as bare letters on Windows and many systems** — regional-indicator codepoints aren't real glyphs there. Use a **styled 2-letter country-code badge** instead (a coloured rounded tile with `FR`, `IN`). The plain globe `🌐` and standard emoji (`💬` `🌍` `🎲`) render fine; only the flags fail.
 - **Dropdowns look broken.** See above — chips.
-- **No external assets.** Inline the logo, build the favicon from it, no web fonts that block. Offline is the test.
+- **Inline everything except fonts.** Inline the logo, build the favicon from it. The *only* external resource allowed is the Google Fonts stylesheet (Inter + JetBrains Mono), always behind a system fallback so the page still reads if it fails to load. No other CDN/asset.
 - **Terminology is the lesson.** If you mislabel a "language localization" as a "country variant", you've taught the wrong model. Pull the exact terms from the code / the module guide. Have the requester sanity-check the vocabulary.
 - **One shared `decide()`.** Don't reimplement the logic per section. Branches drift; a shared pure function can't.
 - **You can't run a browser here.** Trace every input combination by hand and say so. Tell the user to load it and report anything off — then iterate.

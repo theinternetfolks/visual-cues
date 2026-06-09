@@ -10,7 +10,7 @@
  Category    : Engineering Explainer (interactive)
  Module      : services/builder — page selection
  Status      : Maintained — kept in sync with the source code below
- Version     : 1.0
+ Version     : 1.1
  Created     : 2026-06-09          Updated : 2026-06-09
  Owner       : Aamir Khan
  Audience    : Engineering · Support · Product
@@ -39,18 +39,27 @@
 <meta name="author" content="Aamir Khan" />
 <meta name="category" content="Engineering Explainer · Builder · Page Routing & Localization" />
 <link rel="icon" id="favicon" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
 <style>
   :root{
-    --blue:#0867ec; --pink:#ec0867; --bg:#f4f5f6; --card:#ffffff;
-    --line:#eaebed; --ink:#1a1d21; --muted:#9a9ea6; --green:#10b981;
-    --blue-soft:#eaf1fe; --pink-soft:#fdeaf1; --green-soft:#e7f7f1; --amber-soft:#fff6e6; --grey-soft:#eef0f2;
-    --shadow:0 6px 24px rgba(16,22,40,.06); --r:16px;
+    /* warm paper base */
+    --bg:#faf8f5; --card:#ffffff; --ink:#1a1a1a; --muted:#6b6560; --line:#e8e4df; --locked:#d1cdc8;
+    /* soft, restrained accents — one colour per idea */
+    --blue:#2563eb; --blue-soft:#eff6ff;
+    --green:#16a34a; --green-soft:#f0fdf4;
+    --amber:#d97706; --amber-soft:#fffbeb;
+    --teal:#0d9488; --teal-soft:#f0fdfa;
+    --accent:#e8590c; --accent-soft:#fff4ed;
+    --grey-soft:#f5f4f2;
+    --shadow:0 1px 3px rgba(28,25,23,.06),0 1px 2px rgba(28,25,23,.04); --r:16px;
   }
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--ink);
     font:16px/1.55 "Inter",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased;}
   .wrap{max-width:880px;margin:0 auto;padding:28px 20px 70px}
-  code{font:13px ui-monospace,Menlo,Consolas,monospace;background:#f0f1f3;padding:1px 6px;border-radius:5px}
+  code{font:13px "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;background:var(--grey-soft);padding:1px 6px;border-radius:5px}
 
   /* ── standardized explainer header ── */
   .doc-head{margin-bottom:6px}
@@ -64,17 +73,18 @@
   @media (max-width:620px){.doc-src{display:none}}
   .doc-meta{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
   .doc-meta .m{font-size:12.5px;color:var(--muted);font-weight:600} .doc-meta .m b{color:var(--ink)}
-  .m-badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:4px 11px;border-radius:999px;background:var(--green-soft);color:#0c8f64;border:1px solid #bdeeda}
+  .m-badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:4px 11px;border-radius:999px;background:var(--green-soft);color:#15803d;border:1px solid #bbf7d0}
   .m-badge .d{width:7px;height:7px;border-radius:50%;background:var(--green)}
   h1{font-size:27px;letter-spacing:-.02em;margin:8px 0 6px}
   .lede{color:var(--muted);margin:0 0 8px;max-width:660px}
 
   .section{margin-top:46px}
   .sec-head{display:flex;align-items:center;gap:12px;margin-bottom:6px}
-  .sec-head .num{background:linear-gradient(135deg,var(--blue),var(--pink));color:#fff;
-    width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-weight:800;flex:none}
+  .sec-head .num{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-weight:800;font-size:15px;flex:none;background:var(--blue-soft);color:var(--blue)}
+  .sec-head .num.amber{background:var(--amber-soft);color:var(--amber)}
+  .sec-head .num.green{background:var(--green-soft);color:var(--green)}
   .sec-head h2{font-size:20px;margin:0;letter-spacing:-.01em}
-  .sec-head .tagx{margin-left:auto;background:var(--amber-soft);color:#b9760a;border:1px solid #f3dca6;
+  .sec-head .tagx{margin-left:auto;background:var(--amber-soft);color:var(--amber);border:1px solid #f5e3b8;
     border-radius:999px;padding:4px 12px;font-size:12px;font-weight:700}
   .sec-sub{color:var(--muted);margin:0 0 18px;font-size:15px}
 
@@ -92,7 +102,7 @@
   .kdot{font-size:9px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:2px 6px;border-radius:5px}
   .kdot.global{background:var(--grey-soft);color:#6b7280}
   .kdot.country{background:var(--blue-soft);color:var(--blue)}
-  .kdot.language{background:var(--pink-soft);color:var(--pink)}
+  .kdot.language{background:var(--teal-soft);color:var(--teal)}
 
   /* picker */
   .picker{background:var(--card);border:2px solid var(--blue-soft);border-radius:var(--r);
@@ -103,7 +113,7 @@
   .chips{display:flex;flex-wrap:wrap;gap:8px}
   .chip-btn{background:#fff;border:2px solid var(--line);border-radius:12px;padding:11px 16px;font:700 14.5px inherit;color:var(--ink);cursor:pointer;transition:all .12s}
   .chip-btn:hover{border-color:var(--blue);transform:translateY(-2px);box-shadow:var(--shadow)}
-  .chip-btn.active{background:var(--blue);border-color:var(--blue);color:#fff;box-shadow:0 6px 16px rgba(8,103,236,.28)}
+  .chip-btn.active{background:var(--blue);border-color:var(--blue);color:#fff;box-shadow:0 6px 16px rgba(37,99,235,.22)}
 
   .result-lbl{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:0 0 12px}
 
@@ -116,7 +126,7 @@
   .kind{display:inline-block;font-size:9.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:3px 8px;border-radius:6px;margin-bottom:10px}
   .kind.global{background:var(--grey-soft);color:#6b7280}
   .kind.country{background:var(--blue-soft);color:var(--blue)}
-  .kind.language{background:var(--pink-soft);color:var(--pink)}
+  .kind.language{background:var(--teal-soft);color:var(--teal)}
   .cflag{width:50px;height:50px;border-radius:14px;display:grid;place-items:center;margin:0 auto;font-weight:800;font-size:17px;background:var(--blue-soft);color:var(--blue)}
   .cflag.all{background:var(--grey-soft);color:#6b7280;font-size:24px}
   .page .ttl{font-weight:700;margin-top:9px;font-size:14.5px}
@@ -130,14 +140,14 @@
   .gate .ico{font-size:22px} .gate .q{font-weight:700;font-size:13px;margin-top:5px}
   .gate .verdict{font-size:11.5px;color:var(--muted);margin-top:3px;min-height:15px;font-weight:600}
   .gate.checking{border-style:solid;border-color:var(--blue);background:var(--blue-soft);animation:pulse .7s ease infinite alternate}
-  @keyframes pulse{to{box-shadow:0 0 0 5px rgba(8,103,236,.10)}}
+  @keyframes pulse{to{box-shadow:0 0 0 5px rgba(37,99,235,.12)}}
   .gate.pass{border-style:solid;border-color:var(--green);background:var(--green-soft)} .gate.pass .verdict{color:var(--green)}
-  .gate.fail{opacity:.5}.gate.fail .verdict{color:var(--pink)}
+  .gate.fail{opacity:.5}.gate.fail .verdict{color:var(--muted)}
   .arrow{align-self:center;color:var(--line);font-size:18px;font-weight:700}
 
-  .why{margin-top:14px;padding:14px 16px;border-radius:12px;font-size:15px;background:var(--blue-soft);border:1px solid #d6e4fd}
+  .why{margin-top:14px;padding:14px 16px;border-radius:12px;font-size:15px;background:var(--blue-soft);border:1px solid #dbeafe}
   .why b{font-weight:700}
-  .why.right{background:var(--green-soft);border-color:#bdeeda} .why.wrong{background:var(--pink-soft);border-color:#f8cfdf}
+  .why.right{background:var(--green-soft);border-color:#bbf7d0} .why.wrong{background:var(--accent-soft);border-color:#fed7aa}
 
   .mini-div{display:flex;align-items:center;gap:14px;margin:30px 0 16px;color:var(--muted);font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.08em}
   .mini-div::before,.mini-div::after{content:"";flex:1;height:1px;background:var(--line)}
@@ -148,15 +158,15 @@
   /* game */
   .score{display:flex;gap:8px;margin-left:auto}
   .score .chip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600;box-shadow:var(--shadow)}
-  .score .chip b{color:var(--blue)} .score .chip.streak b{color:var(--pink)}
+  .score .chip b{color:var(--blue)} .score .chip.streak b{color:var(--accent)}
   .visitors{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:18px}
   .visitor{background:var(--card);border:2px solid var(--line);border-radius:var(--r);padding:12px 16px 12px 12px;display:flex;align-items:center;gap:12px;cursor:pointer;box-shadow:var(--shadow);transition:transform .12s,border-color .12s;min-width:212px}
   .visitor:hover{transform:translateY(-2px);border-color:var(--blue)} .visitor.sel{border-color:var(--blue);background:var(--blue-soft)}
   .visitor .av{font-size:28px;line-height:1;width:46px;height:46px;border-radius:12px;background:var(--bg);display:grid;place-items:center;flex:none}
   .visitor .nm{font-weight:700} .visitor .meta{font-size:12.5px;color:var(--muted);margin-top:2px} .visitor .meta b{color:var(--ink);font-weight:600}
-  .pages.armed .page{cursor:pointer} .pages.armed .page:hover{transform:translateY(-3px);border-color:var(--pink)}
+  .pages.armed .page{cursor:pointer} .pages.armed .page:hover{transform:translateY(-3px);border-color:var(--accent)}
   .page.guess .kind{visibility:hidden}
-  .page.guess::before{content:"your pick";position:absolute;top:-11px;left:50%;transform:translateX(-50%);background:var(--pink);color:#fff;font-size:11px;font-weight:700;padding:3px 10px;border-radius:999px;white-space:nowrap}
+  .page.guess::before{content:"your pick";position:absolute;top:-11px;left:50%;transform:translateX(-50%);background:var(--accent);color:#fff;font-size:11px;font-weight:700;padding:3px 10px;border-radius:999px;white-space:nowrap}
   .board{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:20px;margin-top:14px;display:none}
   .board.show{display:block;animation:rise .3s ease}
   @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
@@ -165,12 +175,12 @@
   .next button:hover{background:#0a5cd0}
   .hint{color:var(--muted);font-size:13px;margin-top:10px}
   .game-bar{display:flex;align-items:center;gap:14px;margin-bottom:16px;flex-wrap:wrap}
-  .deal{background:linear-gradient(135deg,var(--blue),var(--pink));color:#fff;border:none;border-radius:999px;
-    padding:13px 24px;font:800 15px inherit;cursor:pointer;box-shadow:0 8px 20px rgba(8,103,236,.25);transition:transform .12s}
+  .deal{background:var(--accent);color:#fff;border:none;border-radius:999px;
+    padding:13px 24px;font:800 15px inherit;cursor:pointer;box-shadow:0 6px 16px rgba(232,89,12,.22);transition:transform .12s}
   .deal:hover{transform:translateY(-2px)} .deal:active{transform:translateY(0)} .deal:disabled{opacity:.6;cursor:default;transform:none}
   .round{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 16px;font-weight:700;font-size:13px;color:var(--muted)}
-  .stage{display:flex;align-items:center;gap:16px;background:linear-gradient(135deg,#eef4ff,#fdeef5);
-    border:2px solid var(--blue-soft);border-radius:var(--r);padding:16px 20px;margin-bottom:16px;animation:rise .3s ease}
+  .stage{display:flex;align-items:center;gap:16px;background:linear-gradient(135deg,var(--accent-soft),#fff);
+    border:1px solid var(--line);border-radius:var(--r);padding:16px 20px;margin-bottom:16px;animation:rise .3s ease}
   .stage.rolling{animation:none}
   .stage-av{width:58px;height:58px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:32px;box-shadow:var(--shadow);flex:none}
   .stage-name{font-weight:800;font-size:18px} .stage-meta{color:var(--muted);font-size:13.5px;font-weight:600}
@@ -220,7 +230,7 @@
       <span class="m"><b>Audience:</b> Engineering · Support · Product</span>
       <span class="m"><b>Updated:</b> Jun 2026</span>
       <span class="m"><b>Owner:</b> Aamir Khan</span>
-      <span class="m"><b>v</b>1.0</span>
+      <span class="m"><b>v</b>1.1</span>
     </div>
   </header>
 
@@ -269,7 +279,7 @@
 
   <!-- ════════ SECTION 2 — THE TRICKY ONE ════════ -->
   <div class="section">
-    <div class="sec-head"><span class="num">2</span><h2>The tricky one</h2><span class="tagx">this really happened</span></div>
+    <div class="sec-head"><span class="num amber">2</span><h2>The tricky one</h2><span class="tagx">this really happened</span></div>
     <p class="sec-sub">Now France's country variant is in <b>English</b>, and French is a <b>localization</b> sitting
     inside it. France holds two pages — so language has to break the tie.</p>
 
@@ -310,7 +320,7 @@
 
   <!-- ════════ SECTION 3 — PLAY ════════ -->
   <div class="section">
-    <div class="sec-head"><span class="num">3</span><h2>Test yourself</h2>
+    <div class="sec-head"><span class="num green">3</span><h2>Test yourself</h2>
       <div class="score"><span class="chip">Score <b id="score">0</b></span><span class="chip streak">Streak <b id="streak">0</b> 🔥</span></div></div>
     <p class="sec-sub">A bigger workspace — France <b>and</b> India each have a localization. Deal a user, then
     guess their page.</p>
@@ -631,7 +641,7 @@ function resetGameBoard(){
 }
 $('nextBtn').addEventListener('click', dealRandom);
 function burst(){
-  const colors=['#0867ec','#ec0867','#10b981','#f4b400'];
+  const colors=['#2563eb','#e8590c','#16a34a','#d97706'];
   for(let i=0;i<22;i++){ const c=document.createElement('div'); c.className='confetti';
     c.style.left=(40+Math.random()*20)+'%'; c.style.background=colors[i%colors.length];
     c.style.animationDelay=(Math.random()*.25)+'s'; document.body.appendChild(c); setTimeout(()=>c.remove(),1400); }
